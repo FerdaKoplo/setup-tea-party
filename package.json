@@ -1,7 +1,7 @@
 {
   "name": "setup-tea-party",
   "version": "1.1.0",
-  "description": "Scaffold a solaire-core (jreact) TeaVM + Vite + Tailwind web application",
+  "description": "Scaffold a Tea Party project — Solaire (Java + TeaVM + Vite) or Ivy (TypeScript modular monolith)",
   "type": "module",
   "bin": {
     "setup-tea-party": "bin/setup-tea-party.js"
@@ -19,6 +19,11 @@
     "solaire-core",
     "jreact",
     "teavm",
+    "ivy",
+    "nestjs",
+    "express",
+    "drizzle",
+    "prisma",
     "vite",
     "tailwind",
     "tea-party",

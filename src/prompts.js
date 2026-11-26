@@ -2,13 +2,33 @@ import readline from 'node:readline';
 import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
 import {
+  DEFAULT_IVY_PROJECT_NAME,
+  DEFAULT_KETTLE,
+  DEFAULT_ORM,
   DEFAULT_PROJECT_NAME,
+  DEFAULT_STARTER,
   DEFAULT_THEME,
+  KETTLES,
+  ORMS,
+  STARTERS,
   THEMES,
   toDefaultPackage,
   validatePackageName,
 } from './args.js';
 import { c } from './ui.js';
+
+const STARTER_OPTIONS = [
+  {
+    value: 'solaire',
+    title: 'Solaire',
+    hint: 'Java + TeaVM + Vite + Tailwind web app (solaire-core)',
+  },
+  {
+    value: 'ivy',
+    title: 'Ivy',
+    hint: 'TypeScript modular monolith (Parlor + Kettle + Ledger + Cellar + Steward)',
+  },
+];
 
 const THEME_OPTIONS = [
   {
@@ -25,6 +45,37 @@ const THEME_OPTIONS = [
     value: 'css',
     title: 'Plain CSS',
     hint: 'Semantic CSS stylesheet without Tailwind',
+  },
+];
+
+const KETTLE_OPTIONS = [
+  {
+    value: 'nest',
+    title: 'NestJS',
+    hint: 'Kettle Nest — NestJS 11 modular monolith with DI & Zod pipes (:3001)',
+  },
+  {
+    value: 'express',
+    title: 'Express',
+    hint: 'Kettle Express — Express 5 modular monolith, minimal & direct (:3002)',
+  },
+  {
+    value: 'both',
+    title: 'Both (NestJS + Express)',
+    hint: 'Dual Kettles sharing Ledger & Cellar with live switcher in Parlor',
+  },
+];
+
+const ORM_OPTIONS = [
+  {
+    value: 'drizzle',
+    title: 'Drizzle ORM',
+    hint: 'Type-safe SQL schemas with drizzle-orm + drizzle-kit + PostgreSQL',
+  },
+  {
+    value: 'prisma',
+    title: 'Prisma ORM',
+    hint: 'Declarative schema.prisma + generated @prisma/client + PostgreSQL',
   },
 ];
 
@@ -59,34 +110,72 @@ export function handleMenuKey(currentIndex, key, total) {
 export async function resolveConfig(opts, { basenameOfCwd } = {}) {
   const interactive = Boolean(stdin.isTTY && stdout.isTTY && !opts.yes);
 
+  const starter =
+    opts.starter ??
+    (interactive
+      ? await promptSelect('Choose a Tea Party starter', STARTER_OPTIONS, DEFAULT_STARTER)
+      : DEFAULT_STARTER);
+
+  const defaultDir = starter === 'ivy' ? DEFAULT_IVY_PROJECT_NAME : DEFAULT_PROJECT_NAME;
+
   if (!interactive) {
-    const targetDir = opts.targetDir ?? DEFAULT_PROJECT_NAME;
-    const projectName = targetDir === '.' ? (basenameOfCwd || DEFAULT_PROJECT_NAME) : leafName(targetDir);
-    const packageName = opts.packageName ?? toDefaultPackage(projectName);
-    const theme = opts.theme ?? DEFAULT_THEME;
+    const targetDir = opts.targetDir ?? defaultDir;
+    const projectName =
+      targetDir === '.' ? (basenameOfCwd || defaultDir) : leafName(targetDir, defaultDir);
+
+    if (starter === 'ivy') {
+      return {
+        starter: 'ivy',
+        targetDir,
+        projectName,
+        kettle: opts.kettle ?? DEFAULT_KETTLE,
+        orm: opts.orm ?? DEFAULT_ORM,
+        force: opts.force,
+      };
+    }
+
     return {
+      starter: 'solaire',
       targetDir,
       projectName,
-      packageName,
-      theme,
+      packageName: opts.packageName ?? toDefaultPackage(projectName),
+      theme: opts.theme ?? DEFAULT_THEME,
       solaireVersion: opts.solaireVersion,
       force: opts.force,
     };
   }
 
-  const targetDir =
-    opts.targetDir ?? (await promptText('Project directory', DEFAULT_PROJECT_NAME));
+  const targetDir = opts.targetDir ?? (await promptText('Project directory', defaultDir));
   const projectName =
-    targetDir === '.' ? (basenameOfCwd || DEFAULT_PROJECT_NAME) : leafName(targetDir);
-  const defaultPkg = toDefaultPackage(projectName);
+    targetDir === '.' ? (basenameOfCwd || defaultDir) : leafName(targetDir, defaultDir);
 
+  if (starter === 'ivy') {
+    const kettle =
+      opts.kettle ??
+      (await promptSelect('Choose a Kettle (backend)', KETTLE_OPTIONS, DEFAULT_KETTLE));
+    const orm =
+      opts.orm ??
+      (await promptSelect('Choose a Cellar (ORM)', ORM_OPTIONS, DEFAULT_ORM));
+
+    return {
+      starter: 'ivy',
+      targetDir,
+      projectName,
+      kettle,
+      orm,
+      force: opts.force,
+    };
+  }
+
+  const defaultPkg = toDefaultPackage(projectName);
   const packageName =
     opts.packageName ??
     (await promptText('Java base package', defaultPkg, validatePackageName));
-
-  const theme = opts.theme ?? (await promptSelect('Choose a UI theme', THEME_OPTIONS, DEFAULT_THEME));
+  const theme =
+    opts.theme ?? (await promptSelect('Choose a UI theme', THEME_OPTIONS, DEFAULT_THEME));
 
   return {
+    starter: 'solaire',
     targetDir,
     projectName,
     packageName,
@@ -111,7 +200,6 @@ async function promptText(label, fallback, validate) {
     const value = raw.trim() || fallback;
     try {
       if (validate) validate(value);
-      // Replace prompt line with clean confirmed summary line
       stdout.write(`\x1b[1A\x1b[2K  ${c.sage('◆')} ${c.bold(label)} ${c.dim('·')} ${c.cyan(value)}\n`);
       return value;
     } catch (err) {
@@ -141,7 +229,7 @@ function promptSelect(label, options, defaultValue) {
         const hint = c.dim(` — ${opt.hint}`);
         stdout.write(`    ${pointer} ${radio} ${title}${hint}\n`);
       });
-      stdout.write(`    ${c.dim('Use ↑/↓ arrows (or 1-3) and Enter to confirm')}\n`);
+      stdout.write(`    ${c.dim(`Use ↑/↓ arrows (or 1-${options.length}) and Enter to confirm`)}\n`);
     };
 
     const cleanup = () => {
@@ -186,9 +274,18 @@ function promptSelect(label, options, defaultValue) {
   });
 }
 
-function leafName(targetDir) {
+function leafName(targetDir, fallback = DEFAULT_PROJECT_NAME) {
   const parts = targetDir.replace(/[/\\]+$/, '').split(/[/\\]/).filter(Boolean);
-  return parts[parts.length - 1] || DEFAULT_PROJECT_NAME;
+  return parts[parts.length - 1] || fallback;
 }
 
-export { THEME_OPTIONS, THEMES };
+export {
+  KETTLES,
+  KETTLE_OPTIONS,
+  ORMS,
+  ORM_OPTIONS,
+  STARTERS,
+  STARTER_OPTIONS,
+  THEMES,
+  THEME_OPTIONS,
+};

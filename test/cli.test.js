@@ -1,13 +1,21 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
-import { parseArgs, toAppTitle, toDefaultPackage, validatePackageName } from '../src/args.js';
+import {
+  KETTLES,
+  ORMS,
+  parseArgs,
+  toAppTitle,
+  toDefaultPackage,
+  toSlug,
+  validatePackageName,
+} from '../src/args.js';
 import { handleMenuKey } from '../src/prompts.js';
 import { scaffoldProject } from '../src/scaffold.js';
 
@@ -23,6 +31,15 @@ async function makeTempDir() {
   return dir;
 }
 
+async function exists(p) {
+  try {
+    await access(p);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 afterEach(async () => {
   while (tempDirs.length > 0) {
     await rm(tempDirs.pop(), { recursive: true, force: true });
@@ -30,30 +47,70 @@ afterEach(async () => {
 });
 
 describe('args parsing and naming helpers', () => {
-  it('parses flags and positional target', () => {
+  it('parses solaire flags and positional target (backwards-compatible)', () => {
     const opts = parseArgs(['my-app', '-p', 'io.example.app', '-t', 'tailwind', '-y']);
+    assert.equal(opts.starter, 'solaire');
     assert.equal(opts.targetDir, 'my-app');
     assert.equal(opts.packageName, 'io.example.app');
     assert.equal(opts.theme, 'tailwind');
     assert.equal(opts.yes, true);
   });
 
-  it('rejects invalid theme and invalid package', () => {
+  it('parses ivy positional starter, target dir, kettle, and orm flags', () => {
+    const opts = parseArgs(['ivy', 'tea-house', '-k', 'express', '-o', 'prisma', '-y']);
+    assert.equal(opts.starter, 'ivy');
+    assert.equal(opts.targetDir, 'tea-house');
+    assert.equal(opts.kettle, 'express');
+    assert.equal(opts.orm, 'prisma');
+    assert.equal(opts.yes, true);
+  });
+
+  it('infers ivy starter when --kettle or --orm is passed without explicit starter', () => {
+    const opts = parseArgs(['my-monolith', '--orm=prisma', '--kettle=both']);
+    assert.equal(opts.starter, 'ivy');
+    assert.equal(opts.targetDir, 'my-monolith');
+    assert.equal(opts.kettle, 'both');
+    assert.equal(opts.orm, 'prisma');
+  });
+
+  it('treats directory named "ivy" as targetDir when --starter is explicit', () => {
+    const opts = parseArgs(['--starter', 'ivy', 'ivy', '-y']);
+    assert.equal(opts.starter, 'ivy');
+    assert.equal(opts.targetDir, 'ivy');
+  });
+
+  it('rejects invalid options and mixed solaire/ivy flags', () => {
+    assert.throws(() => parseArgs(['--starter', 'mocha']), /Invalid starter/);
     assert.throws(() => parseArgs(['--theme', 'neon']), /Invalid theme/);
+    assert.throws(() => parseArgs(['--kettle', 'fastify']), /Invalid kettle/);
+    assert.throws(() => parseArgs(['--orm', 'typeorm']), /Invalid orm/);
     assert.throws(() => parseArgs(['--package', 'com.Example.App']), /Invalid Java package/);
     assert.throws(() => validatePackageName('com.class.app'), /Invalid Java package/);
     assert.throws(() => parseArgs(['--bogus']), /Unknown option/);
+    assert.throws(
+      () => parseArgs(['ivy', 'app', '--theme', 'tea']),
+      /only supported for the "solaire" starter/
+    );
+    assert.throws(
+      () => parseArgs(['solaire', 'app', '--orm', 'prisma']),
+      /only supported for the "ivy" starter/
+    );
+    assert.throws(
+      () => parseArgs(['app', '--theme', 'tea', '--orm', 'drizzle']),
+      /Cannot mix Solaire options/
+    );
   });
 
-  it('derives valid default package and title', () => {
+  it('derives valid default package, slug, and title', () => {
     assert.equal(toDefaultPackage('my-tea-party'), 'com.example.myteaparty');
     assert.equal(toDefaultPackage('123-app'), 'com.example.app123app');
     assert.equal(toDefaultPackage('class'), 'com.example.appclass');
+    assert.equal(toSlug('My Ivy_App!'), 'my-ivy-app');
     assert.equal(toAppTitle('my-tea_party'), 'My Tea Party');
   });
 });
 
-describe('scaffoldProject', () => {
+describe('scaffoldProject (solaire)', () => {
   it('scaffolds tea theme project with Gradle wrapper and Tailwind config', async () => {
     const tmp = await makeTempDir();
     const targetDir = path.join(tmp, 'garden-ui');
@@ -132,13 +189,110 @@ describe('scaffoldProject', () => {
   });
 });
 
+describe('scaffoldProject (ivy)', () => {
+  for (const kettle of KETTLES) {
+    for (const orm of ORMS) {
+      it(`scaffolds valid Ivy workspace for kettle=${kettle}, orm=${orm} and passes Steward tests`, async () => {
+        const tmp = await makeTempDir();
+        const targetDir = path.join(tmp, `ivy-${kettle}-${orm}`);
+
+        await scaffoldProject({
+          starter: 'ivy',
+          targetDir,
+          projectName: `ivy-${kettle}-${orm}`,
+          kettle,
+          orm,
+          force: false,
+        });
+
+        const hasNest = kettle === 'nest' || kettle === 'both';
+        const hasExpress = kettle === 'express' || kettle === 'both';
+
+        // Compartments match chosen kettle
+        assert.equal(await exists(path.join(targetDir, 'compartments/parlor/package.json')), true);
+        assert.equal(
+          await exists(path.join(targetDir, 'compartments/kettle-nest/package.json')),
+          hasNest
+        );
+        assert.equal(
+          await exists(path.join(targetDir, 'compartments/kettle-express/package.json')),
+          hasExpress
+        );
+
+        // Cellar matches chosen ORM
+        const cellarPkg = JSON.parse(
+          await readFile(path.join(targetDir, 'belongings/cellar/package.json'), 'utf8')
+        );
+        if (orm === 'prisma') {
+          assert.ok(cellarPkg.dependencies['@prisma/client']);
+          assert.ok(cellarPkg.devDependencies.prisma);
+          assert.equal(
+            await exists(path.join(targetDir, 'belongings/cellar/prisma/schema.prisma')),
+            true
+          );
+          assert.equal(
+            await exists(path.join(targetDir, 'belongings/cellar/drizzle.config.ts')),
+            false
+          );
+        } else {
+          assert.ok(cellarPkg.dependencies['drizzle-orm']);
+          assert.ok(cellarPkg.devDependencies['drizzle-kit']);
+          assert.equal(
+            await exists(path.join(targetDir, 'belongings/cellar/drizzle.config.ts')),
+            true
+          );
+          assert.equal(
+            await exists(path.join(targetDir, 'belongings/cellar/prisma/schema.prisma')),
+            false
+          );
+        }
+
+        // Steward CLI is executable and passes its own unit tests
+        const stewardStat = await stat(path.join(targetDir, 'steward/index.mjs'));
+        assert.notEqual(stewardStat.mode & 0o111, 0);
+
+        const childEnv = { ...process.env };
+        delete childEnv.NODE_TEST_CONTEXT;
+        const { stdout: testOut } = await execFileAsync(
+          process.execPath,
+          ['--test', '--test-reporter=spec', 'steward/ivy.test.mjs'],
+          { cwd: targetDir, env: childEnv }
+        );
+        assert.match(testOut, /pass 4/);
+
+        // Steward `about` and `routes` run cleanly
+        const { stdout: aboutOut } = await execFileAsync(
+          process.execPath,
+          ['steward/index.mjs', 'about'],
+          { cwd: targetDir }
+        );
+        assert.match(aboutOut, orm === 'prisma' ? /Prisma ORM/ : /Drizzle ORM/);
+
+        const { stdout: routesOut } = await execFileAsync(
+          process.execPath,
+          ['steward/index.mjs', 'routes'],
+          { cwd: targetDir }
+        );
+        assert.match(routesOut, /\/api\/users/);
+      });
+    }
+  }
+});
+
 describe('CLI entrypoint', () => {
   it('prints version 1.1.0 with --version', async () => {
     const { stdout } = await execFileAsync(process.execPath, [BIN_PATH, '--version']);
     assert.equal(stdout.trim(), '1.1.0');
   });
 
-  it('runs end-to-end with --yes', async () => {
+  it('prints help describing both Solaire and Ivy starters', async () => {
+    const { stdout } = await execFileAsync(process.execPath, [BIN_PATH, '--help']);
+    assert.match(stdout, /solaire \| ivy/);
+    assert.match(stdout, /--kettle/);
+    assert.match(stdout, /--orm/);
+  });
+
+  it('runs end-to-end for Solaire with --yes', async () => {
     const tmp = await makeTempDir();
     const target = path.join(tmp, 'tea-demo');
 
@@ -150,6 +304,31 @@ describe('CLI entrypoint', () => {
     assert.match(settings, /rootProject\.name = 'tea-demo'/);
     const buildGradle = await readFile(path.join(target, 'build.gradle'), 'utf8');
     assert.match(buildGradle, /io\.github\.ferdakoplo:solaire-core:1\.4\.1/);
+  });
+
+  it('runs end-to-end for Ivy (express + prisma) with --yes', async () => {
+    const tmp = await makeTempDir();
+    const target = path.join(tmp, 'my-ivy-shop');
+
+    const { stdout } = await execFileAsync(process.execPath, [
+      BIN_PATH,
+      'ivy',
+      target,
+      '--kettle',
+      'express',
+      '--orm',
+      'prisma',
+      '--yes',
+    ]);
+    assert.match(stdout, /Ivy workspace ready!/);
+    assert.match(stdout, /kettle-express/);
+    assert.match(stdout, /Prisma ORM/);
+    assert.match(stdout, /pnpm ivy serve/);
+
+    const rootPkg = JSON.parse(await readFile(path.join(target, 'package.json'), 'utf8'));
+    assert.equal(rootPkg.name, 'my-ivy-shop');
+    assert.ok(rootPkg.scripts['dev:express']);
+    assert.equal(rootPkg.scripts['dev:nest'], undefined);
   });
 });
 
