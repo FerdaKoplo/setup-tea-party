@@ -1,6 +1,6 @@
 {
   "name": "setup-tea-party",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Scaffold a Tea Party project — Solaire (Java + TeaVM + Vite) or Ivy (TypeScript modular monolith)",
   "type": "module",
   "bin": {

@@ -280,9 +280,9 @@ describe('scaffoldProject (ivy)', () => {
 });
 
 describe('CLI entrypoint', () => {
-  it('prints version 1.1.0 with --version', async () => {
+  it('prints version 1.2.0 with --version', async () => {
     const { stdout } = await execFileAsync(process.execPath, [BIN_PATH, '--version']);
-    assert.equal(stdout.trim(), '1.1.0');
+    assert.equal(stdout.trim(), '1.2.0');
   });
 
   it('prints help describing both Solaire and Ivy starters', async () => {
