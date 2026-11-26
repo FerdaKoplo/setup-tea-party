@@ -1,0 +1,41 @@
+{
+  "name": "setup-tea-party",
+  "version": "1.1.0",
+  "description": "Scaffold a solaire-core (jreact) TeaVM + Vite + Tailwind web application",
+  "type": "module",
+  "bin": {
+    "setup-tea-party": "bin/setup-tea-party.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "templates",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "solaire-core",
+    "jreact",
+    "teavm",
+    "vite",
+    "tailwind",
+    "tea-party",
+    "create",
+    "cli"
+  ],
+  "author": "FerdaKoplo",
+  "license": "MIT",
+  "homepage": "https://github.com/FerdaKoplo/setup-tea-party#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/FerdaKoplo/setup-tea-party.git"
+  },
+  "bugs": {
+    "url": "https://github.com/FerdaKoplo/setup-tea-party/issues"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
