@@ -5,11 +5,13 @@ import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_KETTLE,
   DEFAULT_ORM,
+  DEFAULT_PARLOR,
   DEFAULT_SOLAIRE_VERSION,
   DEFAULT_STARTER,
   DEFAULT_THEME,
   KETTLES,
   ORMS,
+  PARLORS,
   STARTERS,
   THEMES,
   parseArgs,
@@ -19,6 +21,13 @@ import { scaffoldProject } from './scaffold.js';
 import { c, printBanner } from './ui.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+const PARLOR_SUMMARY = {
+  react: 'parlor-react — React 19 + Vite + Tailwind v4 + shadcn/ui (:5173)',
+  vue: 'parlor-vue — Vue 3 + Vite + Tailwind v4 + shadcn-vue (:5174)',
+  svelte: 'parlor-svelte — Svelte 5 + Vite + Tailwind v4 + shadcn-svelte (:5175)',
+  all: 'parlor-react (:5173) + parlor-vue (:5174) + parlor-svelte (:5175)',
+};
 
 /** Print CLI usage help. */
 export function formatHelp() {
@@ -40,6 +49,7 @@ Solaire options (Java + TeaVM + Vite):
       --solaire-version <v>  solaire-core Maven version (default: ${DEFAULT_SOLAIRE_VERSION})
 
 Ivy options (TypeScript modular monolith):
+      --parlor <frontend>    Frontend framework: ${PARLORS.join(' | ')} (default: ${DEFAULT_PARLOR})
   -k, --kettle <backend>     Backend framework: ${KETTLES.join(' | ')} (default: ${DEFAULT_KETTLE})
   -o, --orm <orm>            Cellar ORM: ${ORMS.join(' | ')} (default: ${DEFAULT_ORM})
 `;
@@ -79,6 +89,7 @@ export async function run(argv) {
 
   console.log('');
   if (config.starter === 'ivy') {
+    const parlorLabel = PARLOR_SUMMARY[config.parlor ?? DEFAULT_PARLOR];
     const kettleLabel =
       config.kettle === 'both'
         ? 'kettle-nest (:3001) + kettle-express (:3002)'
@@ -89,9 +100,10 @@ export async function run(argv) {
       config.orm === 'prisma' ? 'Prisma ORM + PostgreSQL' : 'Drizzle ORM + PostgreSQL';
 
     console.log(`  ${c.sage('◆')} ${c.bold('Ivy workspace ready!')} ${c.dim(result.targetDir)}`);
-    console.log(`    ${c.dim('parlor')}   React 19 + Vite + Tailwind v4 + shadcn/ui (:5173)`);
+    console.log(`    ${c.dim('parlor')}   ${parlorLabel}`);
     console.log(`    ${c.dim('kettle')}   ${kettleLabel}`);
     console.log(`    ${c.dim('cellar')}   ${ormLabel}`);
+    console.log(`    ${c.dim('palette')}  @ivy/palette (shared Tailwind v4 OKLCH tokens)`);
     console.log('');
     console.log(`  ${c.bold('Next steps:')}`);
     process.stdout.write(cdHint);

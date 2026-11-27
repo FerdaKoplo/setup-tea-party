@@ -3,7 +3,7 @@
 Scaffold a **Tea Party** ecosystem project — choose interactively between:
 
 - **Solaire** ([solaire-core](https://github.com/FerdaKoplo/solaire-core)) — Java + **TeaVM** + **Vite** + **Tailwind CSS v4** web app
-- **Ivy** — TypeScript full-stack modular monolith (**Parlor** React 19 + **Kettle** NestJS / Express + **Ledger** Zod + **Cellar** Drizzle / Prisma + **Pocket** + **Steward** CLI)
+- **Ivy** — TypeScript full-stack modular monolith (**Parlor** React / Vue / Svelte + **Kettle** NestJS / Express + **Ledger** Zod + **Cellar** Drizzle / Prisma + **Palette** + **Pocket** + **Steward** CLI)
 
 ## Usage
 
@@ -31,17 +31,20 @@ npx setup-tea-party solaire my-app --package com.example.myapp --theme tea --yes
 npx setup-tea-party ivy my-ivy-app
 ```
 
-Or non-interactively with flags (choose backend Kettle and ORM Cellar):
+Or non-interactively with flags (choose frontend Parlor, backend Kettle, and ORM Cellar):
 
 ```bash
-# NestJS + Drizzle
-npx setup-tea-party ivy my-ivy-app --kettle nest --orm drizzle --yes
+# React + NestJS + Drizzle
+npx setup-tea-party ivy my-ivy-app --parlor react --kettle nest --orm drizzle --yes
 
-# Express + Prisma
-npx setup-tea-party ivy my-ivy-app --kettle express --orm prisma --yes
+# Vue + Express + Prisma
+npx setup-tea-party ivy my-ivy-app --parlor vue --kettle express --orm prisma --yes
 
-# Both Kettles (NestJS + Express) + Drizzle
-npx setup-tea-party ivy my-ivy-app --kettle both --orm drizzle --yes
+# Svelte + NestJS + Drizzle
+npx setup-tea-party ivy my-ivy-app --parlor svelte --kettle nest --orm drizzle --yes
+
+# All Parlors (React + Vue + Svelte) + Both Kettles (NestJS + Express)
+npx setup-tea-party ivy my-ivy-app --parlor all --kettle both --orm drizzle --yes
 ```
 
 ## Options
@@ -62,8 +65,9 @@ npx setup-tea-party ivy my-ivy-app --kettle both --orm drizzle --yes
 
 ### Ivy options
 
-- `-k, --kettle <nest|express|both>`: Backend compartment (`nest`, `express`, or `both`; default: `nest`)
-- `-o, --orm <drizzle|prisma>`: Cellar ORM (`drizzle` or `prisma`; default: `drizzle`)
+- `--parlor <react|vue|svelte|all>`: Frontend compartment (`react`, `vue`, `svelte`, or `all`; alias: `--frontend`; default: `react`)
+- `-k, --kettle <nest|express|both>`: Backend compartment (`nest`, `express`, or `both`; alias: `--backend`; default: `nest`)
+- `-o, --orm <drizzle|prisma>`: Cellar ORM (`drizzle` or `prisma`; alias: `--cellar`; default: `drizzle`)
 
 ## What it creates
 
@@ -77,9 +81,10 @@ npx setup-tea-party ivy my-ivy-app --kettle both --orm drizzle --yes
 ### Ivy
 
 - Turborepo + pnpm monorepo (`pnpm-workspace.yaml`, `turbo.json`, `docker-compose.yml`, `.env.example`)
-- `compartments/parlor`: React 19 + Vite + Tailwind CSS v4 + shadcn/ui + Zustand + TanStack Query
-- `compartments/kettle-nest` and/or `compartments/kettle-express`: NestJS 11 and/or Express 5 modular monolith backend
+- `compartments/parlor-react` (`:5173`), `compartments/parlor-vue` (`:5174`), and/or `compartments/parlor-svelte` (`:5175`): React 19, Vue 3, or Svelte 5 with Vite + Tailwind v4 + shadcn + TanStack Query
+- `compartments/kettle-nest` (`:3001`) and/or `compartments/kettle-express` (`:3002`): NestJS 11 and/or Express 5 modular monolith backend
 - `belongings/ledger`: Shared Zod contracts & DTOs
 - `belongings/cellar`: PostgreSQL 16 database layer using **Drizzle ORM** or **Prisma ORM**
+- `belongings/palette`: Shared Tailwind CSS v4 OKLCH theme tokens (`@ivy/palette/theme.css`)
 - `belongings/pocket`: Zod-validated environment configuration
-- `steward/`: Artisan-style `pnpm ivy` CLI (`about`, `doctor`, `routes`, `serve`, `make:module`, `make:ledger`, `make:cellar`, `make:parlor`, `make:store`, `cellar:*`)
+- `steward/`: Artisan-style `pnpm ivy` CLI (`about`, `doctor`, `routes`, `serve`, `select`/`prune`, full-CRUD `make:module` + `*.spec.ts`, `make:ledger`, `make:cellar`, `make:parlor`, `make:store`, `cellar:*`)

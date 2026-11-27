@@ -1,18 +1,46 @@
 import { toAppTitle, toSlug } from '../args.js';
 
-export function renderIvyRoot({ projectName, kettle, orm, hasNest, hasExpress }) {
+export function renderIvyRoot({
+  projectName,
+  parlor,
+  kettle,
+  orm,
+  hasReact,
+  hasVue,
+  hasSvelte,
+  hasNest,
+  hasExpress,
+  corsOrigins,
+}) {
   const slug = toSlug(projectName, 'ivy-app');
   const appTitle = toAppTitle(projectName);
 
   return {
     '.gitignore': renderGitignore(orm),
-    '.env.example': renderEnvExample({ hasNest, hasExpress }),
+    '.env.example': renderEnvExample({ hasNest, hasExpress, corsOrigins }),
     'docker-compose.yml': renderDockerCompose(slug),
     'pnpm-workspace.yaml': renderPnpmWorkspace(),
     'turbo.json': renderTurboJson(),
     'tsconfig.base.json': renderTsconfigBase(),
-    'package.json': renderRootPackageJson({ slug, hasNest, hasExpress }),
-    'README.md': renderReadme({ appTitle, kettle, orm, hasNest, hasExpress }),
+    'package.json': renderRootPackageJson({
+      slug,
+      hasReact,
+      hasVue,
+      hasSvelte,
+      hasNest,
+      hasExpress,
+    }),
+    'README.md': renderReadme({
+      appTitle,
+      parlor,
+      kettle,
+      orm,
+      hasReact,
+      hasVue,
+      hasSvelte,
+      hasNest,
+      hasExpress,
+    }),
   };
 }
 
@@ -25,10 +53,11 @@ dist/
 .env.local
 *.log
 .DS_Store
-coverage/${extra}`;
+coverage/
+*.tsbuildinfo${extra}`;
 }
 
-function renderEnvExample({ hasNest, hasExpress }) {
+function renderEnvExample({ hasNest, hasExpress, corsOrigins }) {
   const kettleLines = [
     ...(hasNest ? ['NEST_PORT=3001'] : []),
     ...(hasExpress ? ['EXPRESS_PORT=3002'] : []),
@@ -40,10 +69,10 @@ DATABASE_URL=postgresql://ivy:ivy_password@localhost:5432/ivy_db
 
 # Kettles (Backends)
 ${kettleLines}
-CORS_ORIGIN=http://localhost:5173
+CORS_ORIGIN=${corsOrigins}
 NODE_ENV=development
 
-# Parlor (Frontend)
+# Parlors (Frontends)
 VITE_KETTLE_URL=http://localhost:${defaultPort}
 `;
 }
@@ -128,20 +157,48 @@ function renderTsconfigBase() {
   ) + '\n';
 }
 
-function renderRootPackageJson({ slug, hasNest, hasExpress }) {
+function renderRootPackageJson({
+  slug,
+  hasReact,
+  hasVue,
+  hasSvelte,
+  hasNest,
+  hasExpress,
+}) {
+  const defaultParlorPkg = hasReact
+    ? '@ivy/parlor-react'
+    : hasVue
+      ? '@ivy/parlor-vue'
+      : '@ivy/parlor-svelte';
+  const defaultKettlePkg = hasNest ? '@ivy/kettle-nest' : '@ivy/kettle-express';
+  const baseFilter = '--filter=@ivy/pocket --filter=@ivy/ledger --filter=@ivy/cellar';
+
   const scripts = {
     ivy: 'node steward/index.mjs',
     dev: 'turbo dev',
     ...(hasNest
       ? {
-          'dev:nest':
-            'turbo dev --filter=@ivy/pocket --filter=@ivy/ledger --filter=@ivy/cellar --filter=@ivy/kettle-nest --filter=@ivy/parlor',
+          'dev:nest': `turbo dev ${baseFilter} --filter=@ivy/kettle-nest --filter=${defaultParlorPkg}`,
         }
       : {}),
     ...(hasExpress
       ? {
-          'dev:express':
-            'turbo dev --filter=@ivy/pocket --filter=@ivy/ledger --filter=@ivy/cellar --filter=@ivy/kettle-express --filter=@ivy/parlor',
+          'dev:express': `turbo dev ${baseFilter} --filter=@ivy/kettle-express --filter=${defaultParlorPkg}`,
+        }
+      : {}),
+    ...(hasReact
+      ? {
+          'dev:react': `turbo dev ${baseFilter} --filter=${defaultKettlePkg} --filter=@ivy/parlor-react`,
+        }
+      : {}),
+    ...(hasVue
+      ? {
+          'dev:vue': `turbo dev ${baseFilter} --filter=${defaultKettlePkg} --filter=@ivy/parlor-vue`,
+        }
+      : {}),
+    ...(hasSvelte
+      ? {
+          'dev:svelte': `turbo dev ${baseFilter} --filter=${defaultKettlePkg} --filter=@ivy/parlor-svelte`,
         }
       : {}),
     build: 'turbo build',
@@ -181,14 +238,38 @@ function renderRootPackageJson({ slug, hasNest, hasExpress }) {
   ) + '\n';
 }
 
-function renderReadme({ appTitle, kettle, orm, hasNest, hasExpress }) {
+function renderReadme({
+  appTitle,
+  parlor,
+  kettle,
+  orm,
+  hasReact,
+  hasVue,
+  hasSvelte,
+  hasNest,
+  hasExpress,
+}) {
   const ormLabel =
     orm === 'prisma'
       ? 'Prisma ORM + PostgreSQL 16 (`prisma/schema.prisma`)'
       : 'Drizzle ORM + PostgreSQL 16 with per-module schema files';
 
   const compartmentRows = [
-    '| **`parlor`** | `@ivy/parlor` | `:5173` | React 19, Vite, Tailwind CSS v4, shadcn/ui, Zustand, TanStack Query, Zod |',
+    ...(hasReact
+      ? [
+          '| **`parlor-react`** | `@ivy/parlor-react` | `:5173` | React 19, Vite, Tailwind CSS v4, shadcn/ui, Zustand, TanStack Query, Zod |',
+        ]
+      : []),
+    ...(hasVue
+      ? [
+          '| **`parlor-vue`** | `@ivy/parlor-vue` | `:5174` | Vue 3, Vite, Tailwind CSS v4, shadcn-vue (`reka-ui`), Pinia, TanStack Vue Query, Zod |',
+        ]
+      : []),
+    ...(hasSvelte
+      ? [
+          '| **`parlor-svelte`** | `@ivy/parlor-svelte` | `:5175` | Svelte 5, Vite, Tailwind CSS v4, shadcn-svelte (`bits-ui`), TanStack Svelte Query, Zod |',
+        ]
+      : []),
     ...(hasNest
       ? [
           '| **`kettle-nest`** | `@ivy/kettle-nest` | `:3001` | NestJS 11 modular monolith — measured, structured, DI-driven |',
@@ -201,21 +282,15 @@ function renderReadme({ appTitle, kettle, orm, hasNest, hasExpress }) {
       : []),
   ].join('\n');
 
-  const serveBlock =
-    kettle === 'both'
-      ? `\`\`\`bash
-# Parlor + Kettle Nest (:3001)
-pnpm ivy serve nest
-
-# Parlor + Kettle Express (:3002)
-pnpm ivy serve express
-
-# All compartments together (switch Kettles live in the Parlor header)
-pnpm ivy serve
-\`\`\``
-      : `\`\`\`bash
-pnpm ivy serve
-\`\`\``;
+  const serveExamples = [
+    ...(hasReact ? ['pnpm ivy serve react     # Parlor React (:5173) + active Kettle'] : []),
+    ...(hasVue ? ['pnpm ivy serve vue       # Parlor Vue (:5174) + active Kettle'] : []),
+    ...(hasSvelte ? ['pnpm ivy serve svelte    # Parlor Svelte (:5175) + active Kettle'] : []),
+    ...(hasNest && hasExpress
+      ? ['pnpm ivy serve express   # Active Parlor + Kettle Express (:3002)']
+      : []),
+    'pnpm ivy serve           # Everything together',
+  ].join('\n');
 
   const ormTool = orm === 'prisma' ? 'Prisma' : 'Drizzle Kit';
 
@@ -223,6 +298,7 @@ pnpm ivy serve
 
 An **Ivy** modular monolith workspace scaffolded with \`setup-tea-party\`, arranged into **compartments**, **belongings**, and the **steward** CLI.
 
+- **Parlor (Frontend)**: \`${parlor}\`
 - **Kettle (Backend)**: \`${kettle}\`
 - **Cellar (ORM)**: \`${orm}\`
 
@@ -243,6 +319,7 @@ ${compartmentRows}
 | **\`ledger\`** | \`@ivy/ledger\` | Shared Zod schemas, DTOs, and response envelopes |
 | **\`cellar\`** | \`@ivy/cellar\` | ${ormLabel} |
 | **\`pocket\`** | \`@ivy/pocket\` | Zod-validated environment configuration |
+| **\`palette\`** | \`@ivy/palette\` | Shared Tailwind CSS v4 OKLCH theme tokens for all Parlors |
 
 ### Steward (\`steward/\`)
 
@@ -263,7 +340,9 @@ pnpm ivy doctor
 
 Start development servers:
 
-${serveBlock}
+\`\`\`bash
+${serveExamples}
+\`\`\`
 
 ---
 
@@ -271,20 +350,20 @@ ${serveBlock}
 
 | Command | Purpose |
 | :------ | :------ |
-| \`pnpm ivy about\` | Present compartments and belongings |
-| \`pnpm ivy doctor\` | Inspect Node, pnpm, \`.env\`, built belongings, and Cellar connectivity |
-| \`pnpm ivy routes\` | Print registered HTTP routes |
-| \`pnpm ivy serve\` | Start Parlor with the configured Kettle(s) |
-| \`pnpm ivy make:module <name>\` | Scaffold & auto-wire a full-stack domain module across all layers |
+| \`pnpm ivy about\` | Present active compartments and belongings |
+| \`pnpm ivy doctor\` | Inspect Node, pnpm, \`.env\`, belongings, and Cellar connectivity |
+| \`pnpm ivy routes [nest\\|express]\` | Print registered HTTP routes across Kettles |
+| \`pnpm ivy serve [target]\` | Start Parlor and Kettle dev servers |
+| \`pnpm ivy select <react\\|vue\\|svelte> <nest\\|express>\` | Keep one Parlor + one Kettle and prune unused compartments *(alias: \`prune\`)* |
+| \`pnpm ivy make:module <name>\` | Scaffold & auto-wire a full-CRUD domain module + \`*.spec.ts\` tests *(alias: \`make:resource\`)* |
 | \`pnpm ivy make:ledger <name>\` | Add a Zod contract in \`@ivy/ledger\` |
 | \`pnpm ivy make:cellar <name>\` | Add a ${orm === 'prisma' ? 'Prisma model' : 'Drizzle table'} in \`@ivy/cellar\` |
-| \`pnpm ivy make:parlor <name>\` | Add TanStack Query hooks in \`@ivy/parlor\` |
-| \`pnpm ivy make:store <name>\` | Add a Zustand store in \`@ivy/parlor\` |
-| \`pnpm ivy cellar:generate\` | Run ${ormTool} generate |
-| \`pnpm ivy cellar:migrate\` | Run ${ormTool} migrate |
-| \`pnpm ivy cellar:push\` | Push schemas directly to PostgreSQL |
-| \`pnpm ivy cellar:studio\` | Open ${orm === 'prisma' ? 'Prisma' : 'Drizzle'} Studio |
+| \`pnpm ivy make:parlor <name>\` | Add TanStack Query CRUD hooks in active Parlor(s) |
+| \`pnpm ivy make:store <name>\` | Add a store (Zustand / Pinia / Svelte) in active Parlor(s) |
+| \`pnpm ivy cellar:generate \\| migrate \\| push \\| studio\` | ${ormTool} database workflows *(aliases: \`db:*\`)* |
 
-Pass \`--dry-run\` to any \`make:*\` command to preview changes before writing files.
+Options:
+- \`--dry-run\` — preview changes before writing or pruning files.
+- \`--parlor <react|vue|svelte|all>\` — scope \`make:module\`, \`make:parlor\`, or \`make:store\` to a single Parlor.
 `;
 }

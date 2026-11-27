@@ -1,12 +1,12 @@
 import { toAppTitle } from '../args.js';
 
-export function renderIvyParlor({ projectName, kettle }) {
+export function renderIvyParlorReact({ projectName, kettle }) {
   const appTitle = toAppTitle(projectName);
 
   return {
-    'compartments/parlor/package.json': JSON.stringify(
+    'compartments/parlor-react/package.json': JSON.stringify(
       {
-        name: '@ivy/parlor',
+        name: '@ivy/parlor-react',
         version: '0.1.0',
         private: true,
         type: 'module',
@@ -18,6 +18,7 @@ export function renderIvyParlor({ projectName, kettle }) {
         },
         dependencies: {
           '@ivy/ledger': 'workspace:*',
+          '@ivy/palette': 'workspace:*',
           '@radix-ui/react-slot': '^1.1.2',
           '@tanstack/react-query': '^5.69.0',
           'class-variance-authority': '^0.7.1',
@@ -44,7 +45,7 @@ export function renderIvyParlor({ projectName, kettle }) {
       2,
     ) + '\n',
 
-    'compartments/parlor/components.json': JSON.stringify(
+    'compartments/parlor-react/components.json': JSON.stringify(
       {
         $schema: 'https://ui.shadcn.com/schema.json',
         style: 'new-york',
@@ -70,12 +71,12 @@ export function renderIvyParlor({ projectName, kettle }) {
       2,
     ) + '\n',
 
-    'compartments/parlor/index.html': `<!doctype html>
+    'compartments/parlor-react/index.html': `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>${appTitle} — Ivy</title>
+    <title>${appTitle} — Parlor React</title>
   </head>
   <body>
     <div id="root"></div>
@@ -84,7 +85,7 @@ export function renderIvyParlor({ projectName, kettle }) {
 </html>
 `,
 
-    'compartments/parlor/tsconfig.json': JSON.stringify(
+    'compartments/parlor-react/tsconfig.json': JSON.stringify(
       {
         files: [],
         references: [{ path: './tsconfig.app.json' }],
@@ -93,7 +94,7 @@ export function renderIvyParlor({ projectName, kettle }) {
       2,
     ) + '\n',
 
-    'compartments/parlor/tsconfig.app.json': JSON.stringify(
+    'compartments/parlor-react/tsconfig.app.json': JSON.stringify(
       {
         extends: '../../tsconfig.base.json',
         compilerOptions: {
@@ -115,7 +116,7 @@ export function renderIvyParlor({ projectName, kettle }) {
       2,
     ) + '\n',
 
-    'compartments/parlor/vite.config.ts': `import path from 'node:path';
+    'compartments/parlor-react/vite.config.ts': `import path from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
@@ -133,7 +134,7 @@ export default defineConfig({
 });
 `,
 
-    'compartments/parlor/src/main.tsx': `import { QueryClientProvider } from '@tanstack/react-query';
+    'compartments/parlor-react/src/main.tsx': `import { QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
@@ -149,70 +150,14 @@ createRoot(document.getElementById('root')!).render(
 );
 `,
 
-    'compartments/parlor/src/App.tsx': renderAppTsx({ appTitle, kettle }),
-    'compartments/parlor/src/stores/app-store.ts': renderAppStore(kettle),
+    'compartments/parlor-react/src/App.tsx': renderReactAppTsx({ appTitle, kettle }),
+    'compartments/parlor-react/src/stores/app-store.ts': renderReactAppStore(kettle),
 
-    'compartments/parlor/src/index.css': `@import "tailwindcss";
-
-:root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.141 0.005 285.823);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.141 0.005 285.823);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.141 0.005 285.823);
-  --primary: oklch(0.21 0.006 285.885);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.967 0.001 286.375);
-  --secondary-foreground: oklch(0.21 0.006 285.885);
-  --muted: oklch(0.967 0.001 286.375);
-  --muted-foreground: oklch(0.552 0.016 285.938);
-  --accent: oklch(0.967 0.001 286.375);
-  --accent-foreground: oklch(0.21 0.006 285.885);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.92 0.004 286.32);
-  --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.705 0.015 286.067);
-  --radius: 0.625rem;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-}
-
-@layer base {
-  * {
-    @apply border-border;
-  }
-  body {
-    @apply bg-background text-foreground antialiased;
-  }
-}
+    'compartments/parlor-react/src/index.css': `@import "tailwindcss";
+@import "@ivy/palette/theme.css";
 `,
 
-    'compartments/parlor/src/vite-env.d.ts': `/// <reference types="vite/client" />
+    'compartments/parlor-react/src/vite-env.d.ts': `/// <reference types="vite/client" />
 
 interface ImportMetaEnv {
   readonly VITE_KETTLE_URL?: string;
@@ -223,7 +168,7 @@ interface ImportMeta {
 }
 `,
 
-    'compartments/parlor/src/lib/api-client.ts': `import type { ApiError } from '@ivy/ledger';
+    'compartments/parlor-react/src/lib/api-client.ts': `import type { ApiError } from '@ivy/ledger';
 import type { ZodSchema } from 'zod';
 import { useAppStore } from '@/stores/app-store';
 
@@ -272,7 +217,7 @@ export async function apiFetch<T>(
 }
 `,
 
-    'compartments/parlor/src/lib/query-client.ts': `import { QueryClient } from '@tanstack/react-query';
+    'compartments/parlor-react/src/lib/query-client.ts': `import { QueryClient } from '@tanstack/react-query';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -285,7 +230,7 @@ export const queryClient = new QueryClient({
 });
 `,
 
-    'compartments/parlor/src/lib/utils.ts': `import { clsx, type ClassValue } from 'clsx';
+    'compartments/parlor-react/src/lib/utils.ts': `import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
 export function cn(...inputs: ClassValue[]) {
@@ -293,7 +238,7 @@ export function cn(...inputs: ClassValue[]) {
 }
 `,
 
-    'compartments/parlor/src/features/users/api/use-users.ts': `import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+    'compartments/parlor-react/src/features/users/api/use-users.ts': `import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   healthResponseSchema,
   userItemResponseSchema,
@@ -354,7 +299,7 @@ export function useDeleteUser() {
 }
 `,
 
-    'compartments/parlor/src/features/users/components/users-panel.tsx': `import { useState, type FormEvent } from 'react';
+    'compartments/parlor-react/src/features/users/components/users-panel.tsx': `import { useState, type FormEvent } from 'react';
 import { createUserSchema, type UserRole } from '@ivy/ledger';
 import { Trash2, UserPlus } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -418,7 +363,7 @@ export function UsersPanel() {
             Create User
           </CardTitle>
           <CardDescription>
-            Validated across Parlor & Kettle with shared @ivy/ledger Zod schemas.
+            Validated across Parlor React & Kettle with shared @ivy/ledger Zod schemas.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -548,7 +493,7 @@ export function UsersPanel() {
 }
 `,
 
-    'compartments/parlor/src/components/ui/badge.tsx': `import { cva, type VariantProps } from 'class-variance-authority';
+    'compartments/parlor-react/src/components/ui/badge.tsx': `import { cva, type VariantProps } from 'class-variance-authority';
 import type * as React from 'react';
 import { cn } from '@/lib/utils';
 
@@ -579,7 +524,7 @@ export function Badge({ className, variant, ...props }: BadgeProps) {
 }
 `,
 
-    'compartments/parlor/src/components/ui/button.tsx': `import * as React from 'react';
+    'compartments/parlor-react/src/components/ui/button.tsx': `import * as React from 'react';
 import { Slot } from '@radix-ui/react-slot';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
@@ -633,7 +578,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 Button.displayName = 'Button';
 `,
 
-    'compartments/parlor/src/components/ui/card.tsx': `import * as React from 'react';
+    'compartments/parlor-react/src/components/ui/card.tsx': `import * as React from 'react';
 import { cn } from '@/lib/utils';
 
 export function Card({
@@ -695,7 +640,7 @@ export function CardContent({
 }
 `,
 
-    'compartments/parlor/src/components/ui/input.tsx': `import * as React from 'react';
+    'compartments/parlor-react/src/components/ui/input.tsx': `import * as React from 'react';
 import { cn } from '@/lib/utils';
 
 export const Input = React.forwardRef<
@@ -717,7 +662,7 @@ Input.displayName = 'Input';
   };
 }
 
-function renderAppStore(kettle) {
+function renderReactAppStore(kettle) {
   if (kettle === 'both') {
     return `import { create } from 'zustand';
 
@@ -761,7 +706,7 @@ export const useAppStore = create<AppState>(() => ({
 `;
 }
 
-function renderAppTsx({ appTitle, kettle }) {
+function renderReactAppTsx({ appTitle, kettle }) {
   if (kettle === 'both') {
     return `import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -782,7 +727,7 @@ export function App() {
             <div className="flex items-center gap-2">
               <span className="text-emerald-700" aria-hidden="true">◆</span>
               <h1 className="text-xl font-semibold tracking-tight">${appTitle}</h1>
-              <Badge variant="outline">Tea Party · Parlor</Badge>
+              <Badge variant="outline">Tea Party · Parlor React</Badge>
             </div>
             <p className="text-xs text-muted-foreground">
               Calm, modular TypeScript starter · Parlor + Kettles + Ledger + Cellar
@@ -845,10 +790,10 @@ export function App() {
             <div className="flex items-center gap-2">
               <span className="text-emerald-700" aria-hidden="true">◆</span>
               <h1 className="text-xl font-semibold tracking-tight">${appTitle}</h1>
-              <Badge variant="outline">Tea Party · Parlor</Badge>
+              <Badge variant="outline">Tea Party · Parlor React</Badge>
             </div>
             <p className="text-xs text-muted-foreground">
-              Calm, modular TypeScript starter · Parlor + ${label} + Ledger + Cellar
+              Calm, modular TypeScript starter · React 19 + ${label} + Ledger + Cellar
             </p>
           </div>
 

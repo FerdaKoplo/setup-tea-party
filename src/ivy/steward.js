@@ -1,14 +1,39 @@
-export function renderIvySteward({ kettle, orm, hasNest, hasExpress }) {
+export function renderIvySteward({
+  parlor,
+  kettle,
+  orm,
+  hasReact,
+  hasVue,
+  hasSvelte,
+  hasNest,
+  hasExpress,
+}) {
   return {
     'steward/index.mjs': renderStewardIndex(),
-    'steward/registry.mjs': renderStewardRegistry({ kettle, orm, hasNest, hasExpress }),
+    'steward/registry.mjs': renderStewardRegistry({
+      parlor,
+      kettle,
+      orm,
+      hasReact,
+      hasVue,
+      hasSvelte,
+      hasNest,
+      hasExpress,
+    }),
     'steward/lib/fs-utils.mjs': renderFsUtils(),
     'steward/lib/template.mjs': renderTemplateLib(),
     'steward/lib/ui.mjs': renderUiLib(),
-    'steward/commands/about.mjs': renderAbout({ orm, hasNest, hasExpress }),
+    'steward/commands/about.mjs': renderAbout({ orm }),
     'steward/commands/doctor.mjs': renderDoctor(),
     'steward/commands/routes.mjs': renderRoutes({ hasNest, hasExpress }),
-    'steward/commands/serve.mjs': renderServe({ kettle, hasNest, hasExpress }),
+    'steward/commands/select.mjs': renderSelect(),
+    'steward/commands/serve.mjs': renderServe({
+      hasReact,
+      hasVue,
+      hasSvelte,
+      hasNest,
+      hasExpress,
+    }),
     'steward/generators/ledger.mjs': renderLedgerGen(),
     'steward/generators/cellar.mjs':
       orm === 'prisma' ? renderCellarGenPrisma() : renderCellarGenDrizzle(),
@@ -17,8 +42,24 @@ export function renderIvySteward({ kettle, orm, hasNest, hasExpress }) {
     ...(hasExpress ? { 'steward/generators/kettle-express.mjs': renderExpressGen() } : {}),
     'steward/generators/module.mjs': renderModuleGen({ hasNest, hasExpress }),
     'steward/templates/ledger.ts.tmpl': renderLedgerTmpl(),
-    'steward/templates/parlor-hooks.ts.tmpl': renderParlorHooksTmpl(),
-    'steward/templates/parlor-store.ts.tmpl': renderParlorStoreTmpl(),
+    ...(hasReact
+      ? {
+          'steward/templates/parlor-hooks.ts.tmpl': renderParlorReactHooksTmpl(),
+          'steward/templates/parlor-store.ts.tmpl': renderParlorReactStoreTmpl(),
+        }
+      : {}),
+    ...(hasVue
+      ? {
+          'steward/templates/parlor-vue-hooks.ts.tmpl': renderParlorVueHooksTmpl(),
+          'steward/templates/parlor-vue-store.ts.tmpl': renderParlorVueStoreTmpl(),
+        }
+      : {}),
+    ...(hasSvelte
+      ? {
+          'steward/templates/parlor-svelte-hooks.ts.tmpl': renderParlorSvelteHooksTmpl(),
+          'steward/templates/parlor-svelte-store.ts.tmpl': renderParlorSvelteStoreTmpl(),
+        }
+      : {}),
     ...(orm === 'prisma'
       ? { 'steward/templates/cellar.prisma.tmpl': renderCellarPrismaTmpl() }
       : { 'steward/templates/cellar.ts.tmpl': renderCellarDrizzleTmpl() }),
@@ -26,6 +67,7 @@ export function renderIvySteward({ kettle, orm, hasNest, hasExpress }) {
       ? {
           'steward/templates/nest-controller.ts.tmpl': renderNestControllerTmpl(),
           'steward/templates/nest-module.ts.tmpl': renderNestModuleTmpl(),
+          'steward/templates/nest-spec.ts.tmpl': renderNestSpecTmpl(),
           'steward/templates/nest-service.ts.tmpl':
             orm === 'prisma' ? renderNestServicePrismaTmpl() : renderNestServiceDrizzleTmpl(),
         }
@@ -33,13 +75,21 @@ export function renderIvySteward({ kettle, orm, hasNest, hasExpress }) {
     ...(hasExpress
       ? {
           'steward/templates/express-router.ts.tmpl': renderExpressRouterTmpl(),
+          'steward/templates/express-spec.ts.tmpl': renderExpressSpecTmpl(),
           'steward/templates/express-service.ts.tmpl':
             orm === 'prisma'
               ? renderExpressServicePrismaTmpl()
               : renderExpressServiceDrizzleTmpl(),
         }
       : {}),
-    'steward/ivy.test.mjs': renderStewardTest({ orm, hasNest, hasExpress }),
+    'steward/ivy.test.mjs': renderStewardTest({
+      orm,
+      hasReact,
+      hasVue,
+      hasSvelte,
+      hasNest,
+      hasExpress,
+    }),
   };
 }
 
@@ -52,7 +102,25 @@ import { commands, findCommand } from './registry.mjs';
 const root = process.cwd();
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
-const [commandName, arg1] = args.filter((arg) => !arg.startsWith('--'));
+
+function readFlag(name) {
+  const prefix = \`--\${name}=\`;
+  const inline = args.find((a) => a.startsWith(prefix));
+  if (inline) return inline.slice(prefix.length);
+  const idx = args.indexOf(\`--\${name}\`);
+  return idx !== -1 ? args[idx + 1] : undefined;
+}
+
+const parlor = readFlag('parlor');
+const positional = [];
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === '--parlor') {
+    i++;
+    continue;
+  }
+  if (!args[i].startsWith('--')) positional.push(args[i]);
+}
+const [commandName, arg1, arg2] = positional;
 
 function printList() {
   say('Available commands (run via "pnpm ivy <command>"):');
@@ -62,7 +130,7 @@ function printList() {
     commands.map((cmd) => [tone.sage(cmd.usage), cmd.description]),
   );
   console.log('');
-  say('Options: --dry-run (preview file changes on make:* commands)');
+  say('Options: --dry-run, --parlor <react|vue|svelte|all>');
 }
 
 async function main() {
@@ -86,7 +154,7 @@ async function main() {
     process.exit(1);
   }
 
-  await command.run({ root, arg1, dryRun });
+  await command.run({ root, arg1, arg2, dryRun, parlor });
 }
 
 main().catch((error) => {
@@ -96,10 +164,26 @@ main().catch((error) => {
 `;
 }
 
-function renderStewardRegistry({ kettle, orm, hasNest, hasExpress }) {
+function renderStewardRegistry({
+  kettle,
+  orm,
+  hasReact,
+  hasVue,
+  hasSvelte,
+  hasNest,
+  hasExpress,
+}) {
   const routesUsage = kettle === 'both' ? 'routes [nest|express]' : 'routes';
-  const serveUsage = kettle === 'both' ? 'serve [nest|express|all]' : 'serve';
-  const defaultFilter = kettle === 'both' ? 'all' : kettle;
+  const defaultRouteFilter = kettle === 'both' ? 'all' : kettle;
+  const serveTargets = [
+    ...(hasReact ? ['react'] : []),
+    ...(hasVue ? ['vue'] : []),
+    ...(hasSvelte ? ['svelte'] : []),
+    ...(hasNest ? ['nest'] : []),
+    ...(hasExpress ? ['express'] : []),
+    'all',
+  ];
+  const serveUsage = `serve [${serveTargets.join('|')}]`;
   const cellarDesc =
     orm === 'prisma'
       ? 'Add Prisma model in @ivy/cellar'
@@ -109,6 +193,7 @@ function renderStewardRegistry({ kettle, orm, hasNest, hasExpress }) {
   return `import { runAbout } from './commands/about.mjs';
 import { runDoctor } from './commands/doctor.mjs';
 import { runRoutes } from './commands/routes.mjs';
+import { runSelect } from './commands/select.mjs';
 import { runScript, runServe } from './commands/serve.mjs';
 import { makeCellar } from './generators/cellar.mjs';
 import { makeLedger } from './generators/ledger.mjs';
@@ -119,7 +204,7 @@ export const commands = [
   {
     name: 'about',
     usage: 'about',
-    description: 'Display Ivy compartments & belongings',
+    description: 'Display active Ivy compartments & belongings',
     run: ({ root }) => runAbout(root),
   },
   {
@@ -132,19 +217,27 @@ export const commands = [
     name: 'routes',
     usage: '${routesUsage}',
     description: 'List registered HTTP routes${hasNest && hasExpress ? ' across Kettles' : ''}',
-    run: ({ root, arg1 }) => runRoutes(root, arg1 ?? '${defaultFilter}'),
+    run: ({ root, arg1 }) => runRoutes(root, arg1 ?? '${defaultRouteFilter}'),
   },
   {
     name: 'serve',
     usage: '${serveUsage}',
-    description: 'Start Parlor + ${hasNest && hasExpress ? 'chosen Kettle(s)' : hasNest ? 'Kettle Nest' : 'Kettle Express'}',
-    run: ({ root, arg1 }) => runServe(root, arg1 ?? '${defaultFilter}'),
+    description: 'Start Parlor and Kettle dev servers',
+    run: ({ root, arg1 }) => runServe(root, arg1 ?? 'all'),
+  },
+  {
+    name: 'select',
+    aliases: ['prune'],
+    usage: 'select <react|vue|svelte> <nest|express>',
+    description: 'Keep one Parlor + one Kettle and prune the rest',
+    run: ({ root, arg1, arg2, dryRun }) => runSelect(root, arg1, arg2, { dryRun }),
   },
   {
     name: 'make:module',
+    aliases: ['make:resource'],
     usage: 'make:module <name>',
-    description: 'Scaffold & wire full-stack module (--dry-run)',
-    run: ({ root, arg1, dryRun }) => makeModule(root, arg1, { dryRun }),
+    description: 'Scaffold & wire full-CRUD module + specs across layers',
+    run: ({ root, arg1, dryRun, parlor }) => makeModule(root, arg1, { dryRun, parlor }),
   },
   {
     name: 'make:ledger',
@@ -164,14 +257,15 @@ export const commands = [
     name: 'make:parlor',
     aliases: ['make:feature'],
     usage: 'make:parlor <name>',
-    description: 'Create Parlor TanStack Query hooks',
-    run: ({ root, arg1, dryRun }) => makeParlorFeature(root, arg1, { dryRun }),
+    description: 'Create TanStack Query CRUD hooks for active Parlor(s)',
+    run: ({ root, arg1, dryRun, parlor }) =>
+      makeParlorFeature(root, arg1, { dryRun, parlor }),
   },
   {
     name: 'make:store',
     usage: 'make:store <name>',
-    description: 'Create Zustand store in @ivy/parlor',
-    run: ({ root, arg1, dryRun }) => makeStore(root, arg1, { dryRun }),
+    description: 'Create store (Zustand / Pinia / Svelte) in active Parlor(s)',
+    run: ({ root, arg1, dryRun, parlor }) => makeStore(root, arg1, { dryRun, parlor }),
   },
   ...['generate', 'migrate', 'push', 'studio'].map((action) => ({
     name: \`cellar:\${action}\`,
@@ -395,80 +489,74 @@ export function table(headers, rows) {
 `;
 }
 
-function renderAbout({ orm, hasNest, hasExpress }) {
+function renderAbout({ orm }) {
   const cellarRole =
     orm === 'prisma'
       ? 'Prisma ORM + PostgreSQL 16 schemas'
       : 'Drizzle ORM + PostgreSQL 16 schemas';
 
-  const kettleRows = [
-    ...(hasNest
-      ? [
-          `      [
-        'Compartment',
-        '@ivy/kettle-nest',
-        'NestJS 11 Modular Monolith + Zod Pipes',
-        'compartments/kettle-nest (:3001)',
-      ],`,
-        ]
-      : []),
-    ...(hasExpress
-      ? [
-          `      [
-        'Compartment',
-        '@ivy/kettle-express',
-        'Express 5 Modular Monolith + Zod Middleware',
-        'compartments/kettle-express (:3002)',
-      ],`,
-        ]
-      : []),
-  ].join('\n');
-
   return `import fs from 'node:fs';
 import path from 'node:path';
 import { say, table, tone } from '../lib/ui.mjs';
 
-export const runAbout = (root) => {
+const COMPARTMENT_META = [
+  [
+    'compartments/parlor-react',
+    '@ivy/parlor-react',
+    'React 19 + Vite + Zustand + TanStack Query + shadcn/ui',
+    'compartments/parlor-react (:5173)',
+  ],
+  [
+    'compartments/parlor-vue',
+    '@ivy/parlor-vue',
+    'Vue 3 + Vite + Pinia + Vue Query + shadcn-vue',
+    'compartments/parlor-vue (:5174)',
+  ],
+  [
+    'compartments/parlor-svelte',
+    '@ivy/parlor-svelte',
+    'Svelte 5 + Vite + Svelte Query + shadcn-svelte',
+    'compartments/parlor-svelte (:5175)',
+  ],
+  [
+    'compartments/kettle-nest',
+    '@ivy/kettle-nest',
+    'NestJS 11 Modular Monolith + Zod Pipes',
+    'compartments/kettle-nest (:3001)',
+  ],
+  [
+    'compartments/kettle-express',
+    '@ivy/kettle-express',
+    'Express 5 Modular Monolith + Zod Middleware',
+    'compartments/kettle-express (:3002)',
+  ],
+];
+
+export function runAbout(root) {
   const pkg = JSON.parse(
     fs.readFileSync(path.join(root, 'package.json'), 'utf8'),
   );
 
+  const activeCompartments = COMPARTMENT_META.filter(([dir]) =>
+    fs.existsSync(path.join(root, dir)),
+  ).map(([, name, role, loc]) => ['Compartment', name, role, loc]);
+
   table(
     ['KIND', 'NAME', 'ROLE', 'LOCATION'],
     [
-      ['Ecosystem', 'Tea Party · Ivy', 'Workspace root', tone.muted(pkg.name)],
-      [
-        'Compartment',
-        '@ivy/parlor',
-        'React 19 + Vite + Zustand + TanStack Query + shadcn/ui',
-        'compartments/parlor (:5173)',
-      ],
-${kettleRows}
-      [
-        'Belonging',
-        '@ivy/ledger',
-        'Shared Zod schemas & API DTOs',
-        'belongings/ledger',
-      ],
-      [
-        'Belonging',
-        '@ivy/cellar',
-        '${cellarRole}',
-        'belongings/cellar',
-      ],
-      [
-        'Belonging',
-        '@ivy/pocket',
-        'Zod-validated environment settings',
-        'belongings/pocket',
-      ],
+      ['Ecosystem', 'Tea Party · Ivy', 'House of Phantena root', tone.muted(pkg.name)],
+      ...activeCompartments,
+      ['Belonging', '@ivy/ledger', 'Shared Zod schemas & API DTOs', 'belongings/ledger'],
+      ['Belonging', '@ivy/cellar', '${cellarRole}', 'belongings/cellar'],
+      ['Belonging', '@ivy/pocket', 'Zod-validated environment settings', 'belongings/pocket'],
+      ['Belonging', '@ivy/palette', 'Shared Tailwind v4 OKLCH theme tokens', 'belongings/palette'],
       ['Steward', 'ivy', 'Artisan-style generators & checks', 'steward/'],
     ],
   );
 
   console.log('');
   say('Calm, expressionless, and strictly typed.');
-};
+}
 `;
 }
 
@@ -527,15 +615,13 @@ export async function runDoctor(root) {
     issues++;
   }
 
-  const hasEnv = fs.existsSync(path.join(root, '.env'));
-  if (hasEnv) {
+  if (fs.existsSync(path.join(root, '.env'))) {
     ok('.env', 'present');
   } else {
     warn('.env', 'missing (copy from .env.example: cp .env.example .env)');
   }
 
-  const belongings = ['pocket', 'ledger', 'cellar'];
-  for (const item of belongings) {
+  for (const item of ['pocket', 'ledger', 'cellar']) {
     const built = fs.existsSync(
       path.join(root, \`belongings/\${item}/dist/index.js\`),
     );
@@ -544,6 +630,13 @@ export async function runDoctor(root) {
     } else {
       warn(\`@ivy/\${item}\`, 'not built yet (run pnpm build)');
     }
+  }
+
+  if (fs.existsSync(path.join(root, 'belongings/palette/theme.css'))) {
+    ok('@ivy/palette', 'in order');
+  } else {
+    fail('@ivy/palette', 'theme.css missing');
+    issues++;
   }
 
   const fileEnv = readEnvFile(root);
@@ -704,20 +797,90 @@ export function runRoutes(root, filter = '${defaultFilter}') {
 `;
 }
 
-function renderServe({ kettle, hasNest, hasExpress }) {
+function renderSelect() {
+  return `import fs from 'node:fs';
+import path from 'node:path';
+import { fail, ok, say, warn } from '../lib/ui.mjs';
+
+const VALID_PARLORS = ['react', 'vue', 'svelte'];
+const VALID_KETTLES = ['nest', 'express'];
+
+export function runSelect(root, parlor, kettle, { dryRun = false } = {}) {
+  if (!VALID_PARLORS.includes(parlor) || !VALID_KETTLES.includes(kettle)) {
+    fail(
+      'Invalid selection',
+      \`Usage: pnpm ivy select <\${VALID_PARLORS.join('|')}> <\${VALID_KETTLES.join('|')}> [--dry-run]\`,
+    );
+    process.exitCode = 1;
+    return;
+  }
+
+  const removeDirs = [
+    ...VALID_PARLORS.filter((p) => p !== parlor).map((p) => \`compartments/parlor-\${p}\`),
+    ...VALID_KETTLES.filter((k) => k !== kettle).map((k) => \`compartments/kettle-\${k}\`),
+  ];
+
+  for (const rel of removeDirs) {
+    const full = path.join(root, rel);
+    if (!fs.existsSync(full)) {
+      warn('skip', \`\${rel} (not present)\`);
+      continue;
+    }
+    if (dryRun) {
+      ok('would remove', rel);
+    } else {
+      fs.rmSync(full, { recursive: true, force: true });
+      ok('remove', rel);
+    }
+  }
+
+  const pkgPath = path.join(root, 'package.json');
+  if (fs.existsSync(pkgPath)) {
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+    const nextScripts = { ...pkg.scripts };
+    for (const key of ['dev:nest', 'dev:express', 'dev:react', 'dev:vue', 'dev:svelte']) {
+      delete nextScripts[key];
+    }
+    nextScripts[\`dev:\${kettle}\`] =
+      \`turbo dev --filter=@ivy/pocket --filter=@ivy/ledger --filter=@ivy/cellar --filter=@ivy/kettle-\${kettle} --filter=@ivy/parlor-\${parlor}\`;
+
+    if (dryRun) {
+      ok('would update', 'package.json (prune unused dev:* scripts)');
+    } else {
+      pkg.scripts = nextScripts;
+      fs.writeFileSync(pkgPath, \`\${JSON.stringify(pkg, null, 2)}\\n\`, 'utf8');
+      ok('update', 'package.json');
+    }
+  }
+
+  console.log('');
+  say(
+    dryRun
+      ? \`Dry run complete. Would keep parlor-\${parlor} + kettle-\${kettle}.\`
+      : \`Selected parlor-\${parlor} + kettle-\${kettle}. Run "pnpm install && pnpm build" to settle the workspace.\`,
+  );
+}
+`;
+}
+
+function renderServe({ hasReact, hasVue, hasSvelte, hasNest, hasExpress }) {
   const mapEntries = [
-    ...(kettle === 'both' ? ["    all: 'dev',"] : []),
-    ...(hasNest ? [`    nest: '${kettle === 'both' ? 'dev:nest' : 'dev'}',`] : []),
-    ...(hasExpress ? [`    express: '${kettle === 'both' ? 'dev:express' : 'dev'}',`] : []),
+    "    all: 'dev',",
+    ...(hasNest ? ["    nest: 'dev:nest',"] : []),
+    ...(hasExpress ? ["    express: 'dev:express',"] : []),
+    ...(hasReact ? ["    react: 'dev:react',"] : []),
+    ...(hasVue ? ["    vue: 'dev:vue',"] : []),
+    ...(hasSvelte ? ["    svelte: 'dev:svelte',"] : []),
   ].join('\n');
 
   const validTargets = [
-    ...(kettle === 'both' ? ['all'] : []),
+    'all',
     ...(hasNest ? ['nest'] : []),
     ...(hasExpress ? ['express'] : []),
+    ...(hasReact ? ['react'] : []),
+    ...(hasVue ? ['vue'] : []),
+    ...(hasSvelte ? ['svelte'] : []),
   ].join(', ');
-
-  const defaultTarget = kettle === 'both' ? 'all' : kettle;
 
   return `import { spawn } from 'node:child_process';
 import { fail, say } from '../lib/ui.mjs';
@@ -733,20 +896,21 @@ export function runScript(root, scriptName) {
   });
 }
 
-export function runServe(root, target = '${defaultTarget}') {
+export function runServe(root, target = 'all') {
   const map = {
 ${mapEntries}
   };
 
   const script = map[target];
   if (!script) {
-    fail(\`Unknown target "\${target}"\`, 'Use: ${validTargets}');
+    fail(
+      \`Unknown target "\${target}"\`,
+      'Use: ${validTargets}',
+    );
     process.exit(1);
   }
 
-  say(
-    \`Serving \${target === 'all' ? 'parlor + kettle-nest + kettle-express' : \`parlor + kettle-\${target}\`}...\`,
-  );
+  say(\`Serving "\${target}" via pnpm \${script}...\`);
   runScript(root, script);
 }
 `;
@@ -823,44 +987,85 @@ export function makeCellar(root, rawName, opts = {}) {
 }
 
 function renderParlorGen() {
-  return `import { toNames, writeOnce } from '../lib/fs-utils.mjs';
+  return `import fs from 'node:fs';
+import path from 'node:path';
+import { toNames, writeOnce } from '../lib/fs-utils.mjs';
 import { renderTemplate } from '../lib/template.mjs';
+
+const PARLORS = [
+  {
+    key: 'react',
+    dir: 'compartments/parlor-react',
+    hooksTemplate: 'parlor-hooks.ts.tmpl',
+    storeTemplate: 'parlor-store.ts.tmpl',
+  },
+  {
+    key: 'vue',
+    dir: 'compartments/parlor-vue',
+    hooksTemplate: 'parlor-vue-hooks.ts.tmpl',
+    storeTemplate: 'parlor-vue-store.ts.tmpl',
+  },
+  {
+    key: 'svelte',
+    dir: 'compartments/parlor-svelte',
+    hooksTemplate: 'parlor-svelte-hooks.ts.tmpl',
+    storeTemplate: 'parlor-svelte-store.ts.tmpl',
+  },
+];
+
+function resolveParlors(root, filter) {
+  return PARLORS.filter((parlor) => {
+    if (filter && filter !== 'all' && parlor.key !== filter) return false;
+    return fs.existsSync(path.join(root, parlor.dir));
+  });
+}
 
 export function makeParlorFeature(root, rawName, opts = {}) {
   const names = toNames(rawName);
 
-  writeOnce(
-    root,
-    \`compartments/parlor/src/features/\${names.kebab}/api/use-\${names.kebab}.ts\`,
-    renderTemplate('parlor-hooks.ts.tmpl', names),
-    opts,
-  );
+  for (const parlor of resolveParlors(root, opts.parlor)) {
+    writeOnce(
+      root,
+      \`\${parlor.dir}/src/features/\${names.kebab}/api/use-\${names.kebab}.ts\`,
+      renderTemplate(parlor.hooksTemplate, names),
+      opts,
+    );
+  }
 }
 
 export function makeStore(root, rawName, opts = {}) {
   const names = toNames(rawName);
 
-  writeOnce(
-    root,
-    \`compartments/parlor/src/stores/\${names.kebab}-store.ts\`,
-    renderTemplate('parlor-store.ts.tmpl', names),
-    opts,
-  );
+  for (const parlor of resolveParlors(root, opts.parlor)) {
+    writeOnce(
+      root,
+      \`\${parlor.dir}/src/stores/\${names.kebab}-store.ts\`,
+      renderTemplate(parlor.storeTemplate, names),
+      opts,
+    );
+  }
 }
 `;
 }
 
 function renderNestGen() {
-  return `import { insertBeforeMarker, toNames, writeOnce } from '../lib/fs-utils.mjs';
+  return `import fs from 'node:fs';
+import path from 'node:path';
+import { insertBeforeMarker, toNames, writeOnce } from '../lib/fs-utils.mjs';
 import { renderTemplate } from '../lib/template.mjs';
 
 export function makeKettleNest(root, rawName, opts = {}) {
+  if (!fs.existsSync(path.join(root, 'compartments/kettle-nest'))) {
+    return;
+  }
+
   const names = toNames(rawName);
   const base = \`compartments/kettle-nest/src/modules/\${names.kebab}/\${names.kebab}\`;
 
   writeOnce(root, \`\${base}.service.ts\`, renderTemplate('nest-service.ts.tmpl', names), opts);
   writeOnce(root, \`\${base}.controller.ts\`, renderTemplate('nest-controller.ts.tmpl', names), opts);
   writeOnce(root, \`\${base}.module.ts\`, renderTemplate('nest-module.ts.tmpl', names), opts);
+  writeOnce(root, \`\${base}.spec.ts\`, renderTemplate('nest-spec.ts.tmpl', names), opts);
 
   insertBeforeMarker(
     root,
@@ -882,15 +1087,22 @@ export function makeKettleNest(root, rawName, opts = {}) {
 }
 
 function renderExpressGen() {
-  return `import { insertBeforeMarker, toNames, writeOnce } from '../lib/fs-utils.mjs';
+  return `import fs from 'node:fs';
+import path from 'node:path';
+import { insertBeforeMarker, toNames, writeOnce } from '../lib/fs-utils.mjs';
 import { renderTemplate } from '../lib/template.mjs';
 
 export function makeKettleExpress(root, rawName, opts = {}) {
+  if (!fs.existsSync(path.join(root, 'compartments/kettle-express'))) {
+    return;
+  }
+
   const names = toNames(rawName);
   const base = \`compartments/kettle-express/src/modules/\${names.kebab}/\${names.kebab}\`;
 
   writeOnce(root, \`\${base}.service.ts\`, renderTemplate('express-service.ts.tmpl', names), opts);
   writeOnce(root, \`\${base}.router.ts\`, renderTemplate('express-router.ts.tmpl', names), opts);
+  writeOnce(root, \`\${base}.spec.ts\`, renderTemplate('express-spec.ts.tmpl', names), opts);
 
   insertBeforeMarker(
     root,
@@ -993,6 +1205,9 @@ export const create{{pascal}}Schema = z.object({
 
 export type Create{{pascal}}Input = z.infer<typeof create{{pascal}}Schema>;
 
+export const update{{pascal}}Schema = create{{pascal}}Schema.partial();
+export type Update{{pascal}}Input = z.infer<typeof update{{pascal}}Schema>;
+
 export const {{camel}}ListResponseSchema = createListResponseSchema({{camel}}Schema);
 export type {{pascal}}ListResponse = z.infer<typeof {{camel}}ListResponseSchema>;
 
@@ -1028,12 +1243,13 @@ function renderCellarPrismaTmpl() {
 `;
 }
 
-function renderParlorHooksTmpl() {
+function renderParlorReactHooksTmpl() {
   return `import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   {{camel}}ItemResponseSchema,
   {{camel}}ListResponseSchema,
   type Create{{pascal}}Input,
+  type Update{{pascal}}Input,
 } from '@ivy/ledger';
 import { apiFetch } from '@/lib/api-client';
 import { useAppStore } from '@/stores/app-store';
@@ -1064,10 +1280,40 @@ export function useCreate{{pascal}}() {
     },
   });
 }
+
+export function useUpdate{{pascal}}() {
+  const queryClient = useQueryClient();
+  const kettleTarget = useAppStore((state) => state.kettleTarget);
+
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: Update{{pascal}}Input }) =>
+      apiFetch(\`/api/{{kebab}}/\${id}\`, {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+        schema: {{camel}}ItemResponseSchema,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['{{kebab}}', kettleTarget] });
+    },
+  });
+}
+
+export function useDelete{{pascal}}() {
+  const queryClient = useQueryClient();
+  const kettleTarget = useAppStore((state) => state.kettleTarget);
+
+  return useMutation({
+    mutationFn: (id: string) =>
+      apiFetch<void>(\`/api/{{kebab}}/\${id}\`, { method: 'DELETE' }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['{{kebab}}', kettleTarget] });
+    },
+  });
+}
 `;
 }
 
-function renderParlorStoreTmpl() {
+function renderParlorReactStoreTmpl() {
   return `import { create } from 'zustand';
 
 interface {{pascal}}State {
@@ -1082,19 +1328,203 @@ export const use{{pascal}}Store = create<{{pascal}}State>((set) => ({
 `;
 }
 
+function renderParlorVueHooksTmpl() {
+  return `import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
+import {
+  {{camel}}ItemResponseSchema,
+  {{camel}}ListResponseSchema,
+  type Create{{pascal}}Input,
+  type Update{{pascal}}Input,
+} from '@ivy/ledger';
+import { storeToRefs } from 'pinia';
+import { apiFetch } from '@/lib/api-client';
+import { useAppStore } from '@/stores/app-store';
+
+export function use{{pascal}}List() {
+  const { kettleTarget } = storeToRefs(useAppStore());
+
+  return useQuery({
+    queryKey: ['{{kebab}}', kettleTarget],
+    queryFn: () =>
+      apiFetch('/api/{{kebab}}', { schema: {{camel}}ListResponseSchema }),
+  });
+}
+
+export function useCreate{{pascal}}() {
+  const queryClient = useQueryClient();
+  const { kettleTarget } = storeToRefs(useAppStore());
+
+  return useMutation({
+    mutationFn: (input: Create{{pascal}}Input) =>
+      apiFetch('/api/{{kebab}}', {
+        method: 'POST',
+        body: JSON.stringify(input),
+        schema: {{camel}}ItemResponseSchema,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ['{{kebab}}', kettleTarget.value],
+      });
+    },
+  });
+}
+
+export function useUpdate{{pascal}}() {
+  const queryClient = useQueryClient();
+  const { kettleTarget } = storeToRefs(useAppStore());
+
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: Update{{pascal}}Input }) =>
+      apiFetch(\`/api/{{kebab}}/\${id}\`, {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+        schema: {{camel}}ItemResponseSchema,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ['{{kebab}}', kettleTarget.value],
+      });
+    },
+  });
+}
+
+export function useDelete{{pascal}}() {
+  const queryClient = useQueryClient();
+  const { kettleTarget } = storeToRefs(useAppStore());
+
+  return useMutation({
+    mutationFn: (id: string) =>
+      apiFetch<void>(\`/api/{{kebab}}/\${id}\`, { method: 'DELETE' }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ['{{kebab}}', kettleTarget.value],
+      });
+    },
+  });
+}
+`;
+}
+
+function renderParlorVueStoreTmpl() {
+  return `import { defineStore } from 'pinia';
+import { ref } from 'vue';
+
+export const use{{pascal}}Store = defineStore('{{kebab}}', () => {
+  const selectedId = ref<string | null>(null);
+
+  function setSelectedId(id: string | null) {
+    selectedId.value = id;
+  }
+
+  return { selectedId, setSelectedId };
+});
+`;
+}
+
+function renderParlorSvelteHooksTmpl() {
+  return `import {
+  createMutation,
+  createQuery,
+  useQueryClient,
+} from '@tanstack/svelte-query';
+import {
+  {{camel}}ItemResponseSchema,
+  {{camel}}ListResponseSchema,
+  type Create{{pascal}}Input,
+  type Update{{pascal}}Input,
+} from '@ivy/ledger';
+import { derived, get } from 'svelte/store';
+import { apiFetch } from '@/lib/api-client';
+import { kettleTarget } from '@/stores/app-store';
+
+export function create{{pascal}}ListQuery() {
+  return createQuery(
+    derived(kettleTarget, ($target) => ({
+      queryKey: ['{{kebab}}', $target],
+      queryFn: () =>
+        apiFetch('/api/{{kebab}}', { schema: {{camel}}ListResponseSchema }),
+    })),
+  );
+}
+
+export function createCreate{{pascal}}Mutation() {
+  const queryClient = useQueryClient();
+
+  return createMutation({
+    mutationFn: (input: Create{{pascal}}Input) =>
+      apiFetch('/api/{{kebab}}', {
+        method: 'POST',
+        body: JSON.stringify(input),
+        schema: {{camel}}ItemResponseSchema,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ['{{kebab}}', get(kettleTarget)],
+      });
+    },
+  });
+}
+
+export function createUpdate{{pascal}}Mutation() {
+  const queryClient = useQueryClient();
+
+  return createMutation({
+    mutationFn: ({ id, input }: { id: string; input: Update{{pascal}}Input }) =>
+      apiFetch(\`/api/{{kebab}}/\${id}\`, {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+        schema: {{camel}}ItemResponseSchema,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ['{{kebab}}', get(kettleTarget)],
+      });
+    },
+  });
+}
+
+export function createDelete{{pascal}}Mutation() {
+  const queryClient = useQueryClient();
+
+  return createMutation({
+    mutationFn: (id: string) =>
+      apiFetch<void>(\`/api/{{kebab}}/\${id}\`, { method: 'DELETE' }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ['{{kebab}}', get(kettleTarget)],
+      });
+    },
+  });
+}
+`;
+}
+
+function renderParlorSvelteStoreTmpl() {
+  return `import { writable } from 'svelte/store';
+
+export const selected{{pascal}}Id = writable<string | null>(null);
+`;
+}
+
 function renderNestControllerTmpl() {
   return `import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Inject,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
 } from '@nestjs/common';
 import {
   create{{pascal}}Schema,
+  update{{pascal}}Schema,
   type Create{{pascal}}Input,
+  type Update{{pascal}}Input,
   type {{pascal}}ItemResponse,
   type {{pascal}}ListResponse,
 } from '@ivy/ledger';
@@ -1125,6 +1555,20 @@ export class {{pascal}}Controller {
   ): Promise<{{pascal}}ItemResponse> {
     return { data: await this.service.create(input) };
   }
+
+  @Patch(':id')
+  async update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(update{{pascal}}Schema)) input: Update{{pascal}}Input,
+  ): Promise<{{pascal}}ItemResponse> {
+    return { data: await this.service.update(id, input) };
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    await this.service.remove(id);
+  }
 }
 `;
 }
@@ -1143,9 +1587,48 @@ export class {{pascal}}Module {}
 `;
 }
 
+function renderNestSpecTmpl() {
+  return `import 'reflect-metadata';
+import { describe, expect, it, vi } from 'vitest';
+import { {{pascal}}Controller } from './{{kebab}}.controller';
+import type { {{pascal}}Service } from './{{kebab}}.service';
+
+describe('{{pascal}}Controller', () => {
+  const sample = {
+    id: '11111111-1111-4111-8111-111111111111',
+    name: 'Sample {{pascal}}',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  };
+
+  it('delegates CRUD actions to {{pascal}}Service', async () => {
+    const service = {
+      list: vi.fn().mockResolvedValue({ data: [sample], meta: { total: 1 } }),
+      findById: vi.fn().mockResolvedValue(sample),
+      create: vi.fn().mockResolvedValue(sample),
+      update: vi.fn().mockResolvedValue({ ...sample, name: 'Updated' }),
+      remove: vi.fn().mockResolvedValue(undefined),
+    } as unknown as {{pascal}}Service;
+
+    const controller = new {{pascal}}Controller(service);
+
+    expect((await controller.list()).meta.total).toBe(1);
+    expect((await controller.findOne(sample.id)).data.id).toBe(sample.id);
+    expect((await controller.create({ name: sample.name })).data.name).toBe(sample.name);
+    expect((await controller.update(sample.id, { name: 'Updated' })).data.name).toBe('Updated');
+    await expect(controller.remove(sample.id)).resolves.toBeUndefined();
+  });
+});
+`;
+}
+
 function renderNestServiceDrizzleTmpl() {
   return `import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import type { Create{{pascal}}Input, {{pascal}}Dto } from '@ivy/ledger';
+import type {
+  Create{{pascal}}Input,
+  Update{{pascal}}Input,
+  {{pascal}}Dto,
+} from '@ivy/ledger';
 import { {{camel}}, desc, eq, type IvyDatabase, type {{pascal}}Record } from '@ivy/cellar';
 import { DRIZZLE_DB } from '../../database/database.module';
 
@@ -1188,14 +1671,40 @@ export class {{pascal}}Service {
     }
     return toDto(created);
   }
+
+  async update(id: string, input: Update{{pascal}}Input) {
+    const [updated] = await this.db
+      .update({{camel}})
+      .set({ ...input, updatedAt: new Date() })
+      .where(eq({{camel}}.id, id))
+      .returning();
+    if (!updated) {
+      throw new NotFoundException(\`{{pascal}} \${id} not found\`);
+    }
+    return toDto(updated);
+  }
+
+  async remove(id: string) {
+    const [deleted] = await this.db
+      .delete({{camel}})
+      .where(eq({{camel}}.id, id))
+      .returning({ id: {{camel}}.id });
+    if (!deleted) {
+      throw new NotFoundException(\`{{pascal}} \${id} not found\`);
+    }
+  }
 }
 `;
 }
 
 function renderNestServicePrismaTmpl() {
   return `import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import type { Create{{pascal}}Input, {{pascal}}Dto } from '@ivy/ledger';
-import type { IvyDatabase } from '@ivy/cellar';
+import type {
+  Create{{pascal}}Input,
+  Update{{pascal}}Input,
+  {{pascal}}Dto,
+} from '@ivy/ledger';
+import { Prisma, type IvyDatabase } from '@ivy/cellar';
 import { PRISMA_DB } from '../../database/database.module';
 
 interface {{pascal}}Row {
@@ -1239,13 +1748,50 @@ export class {{pascal}}Service {
     });
     return toDto(created);
   }
+
+  async update(id: string, input: Update{{pascal}}Input) {
+    try {
+      const updated = await this.db.{{camel}}.update({
+        where: { id },
+        data: { ...input },
+      });
+      return toDto(updated);
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+      ) {
+        throw new NotFoundException(\`{{pascal}} \${id} not found\`);
+      }
+      throw error;
+    }
+  }
+
+  async remove(id: string) {
+    try {
+      await this.db.{{camel}}.delete({ where: { id } });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+      ) {
+        throw new NotFoundException(\`{{pascal}} \${id} not found\`);
+      }
+      throw error;
+    }
+  }
 }
 `;
 }
 
 function renderExpressRouterTmpl() {
   return `import { Router } from 'express';
-import { create{{pascal}}Schema, type Create{{pascal}}Input } from '@ivy/ledger';
+import {
+  create{{pascal}}Schema,
+  update{{pascal}}Schema,
+  type Create{{pascal}}Input,
+  type Update{{pascal}}Input,
+} from '@ivy/ledger';
 import {
   validateBody,
   validateUuidParam,
@@ -1268,13 +1814,77 @@ export function create{{pascal}}Router(service: {{pascal}}ServicePort): Router {
     res.status(201).json({ data: item });
   });
 
+  router.patch(
+    '/:id',
+    validateUuidParam('id'),
+    validateBody(update{{pascal}}Schema),
+    async (req, res) => {
+      const item = await service.update(
+        String(req.params.id),
+        req.body as Update{{pascal}}Input,
+      );
+      res.json({ data: item });
+    },
+  );
+
+  router.delete('/:id', validateUuidParam('id'), async (req, res) => {
+    await service.remove(String(req.params.id));
+    res.status(204).send();
+  });
+
   return router;
 }
 `;
 }
 
+function renderExpressSpecTmpl() {
+  return `import express from 'express';
+import request from 'supertest';
+import { describe, expect, it, vi } from 'vitest';
+import { errorHandler } from '../../common/middleware/error-handler.js';
+import { create{{pascal}}Router } from './{{kebab}}.router.js';
+import type { {{pascal}}ServicePort } from './{{kebab}}.service.js';
+
+describe('{{kebab}} router', () => {
+  const sample = {
+    id: '22222222-2222-4222-8222-222222222222',
+    name: 'Sample {{pascal}}',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  };
+
+  function makeApp() {
+    const service: {{pascal}}ServicePort = {
+      list: vi.fn().mockResolvedValue({ data: [sample], meta: { total: 1 } }),
+      findById: vi.fn().mockResolvedValue(sample),
+      create: vi.fn().mockResolvedValue(sample),
+      update: vi.fn().mockResolvedValue({ ...sample, name: 'Updated' }),
+      remove: vi.fn().mockResolvedValue(undefined),
+    };
+    const app = express();
+    app.use(express.json());
+    app.use('/api/{{kebab}}', create{{pascal}}Router(service));
+    app.use(errorHandler);
+    return app;
+  }
+
+  it('handles list, create, update, and delete', async () => {
+    const app = makeApp();
+    expect((await request(app).get('/api/{{kebab}}')).status).toBe(200);
+    expect((await request(app).post('/api/{{kebab}}').send({ name: sample.name })).status).toBe(201);
+    expect((await request(app).patch(\`/api/{{kebab}}/\${sample.id}\`).send({ name: 'Updated' })).status).toBe(200);
+    expect((await request(app).delete(\`/api/{{kebab}}/\${sample.id}\`)).status).toBe(204);
+  });
+});
+`;
+}
+
 function renderExpressServiceDrizzleTmpl() {
-  return `import type { Create{{pascal}}Input, {{pascal}}Dto } from '@ivy/ledger';
+  return `import type {
+  Create{{pascal}}Input,
+  Update{{pascal}}Input,
+  {{pascal}}Dto,
+} from '@ivy/ledger';
 import { {{camel}}, desc, eq, type IvyDatabase, type {{pascal}}Record } from '@ivy/cellar';
 import { HttpError } from '../../common/errors/http-error.js';
 
@@ -1291,6 +1901,8 @@ export interface {{pascal}}ServicePort {
   list(): Promise<{ data: {{pascal}}Dto[]; meta: { total: number } }>;
   findById(id: string): Promise<{{pascal}}Dto>;
   create(input: Create{{pascal}}Input): Promise<{{pascal}}Dto>;
+  update(id: string, input: Update{{pascal}}Input): Promise<{{pascal}}Dto>;
+  remove(id: string): Promise<void>;
 }
 
 export class {{pascal}}Service implements {{pascal}}ServicePort {
@@ -1322,13 +1934,39 @@ export class {{pascal}}Service implements {{pascal}}ServicePort {
     }
     return toDto(created);
   }
+
+  async update(id: string, input: Update{{pascal}}Input) {
+    const [updated] = await this.db
+      .update({{camel}})
+      .set({ ...input, updatedAt: new Date() })
+      .where(eq({{camel}}.id, id))
+      .returning();
+    if (!updated) {
+      throw new HttpError(404, \`{{pascal}} \${id} not found\`, 'NOT_FOUND');
+    }
+    return toDto(updated);
+  }
+
+  async remove(id: string) {
+    const [deleted] = await this.db
+      .delete({{camel}})
+      .where(eq({{camel}}.id, id))
+      .returning({ id: {{camel}}.id });
+    if (!deleted) {
+      throw new HttpError(404, \`{{pascal}} \${id} not found\`, 'NOT_FOUND');
+    }
+  }
 }
 `;
 }
 
 function renderExpressServicePrismaTmpl() {
-  return `import type { Create{{pascal}}Input, {{pascal}}Dto } from '@ivy/ledger';
-import type { IvyDatabase } from '@ivy/cellar';
+  return `import type {
+  Create{{pascal}}Input,
+  Update{{pascal}}Input,
+  {{pascal}}Dto,
+} from '@ivy/ledger';
+import { Prisma, type IvyDatabase } from '@ivy/cellar';
 import { HttpError } from '../../common/errors/http-error.js';
 
 interface {{pascal}}Row {
@@ -1351,6 +1989,8 @@ export interface {{pascal}}ServicePort {
   list(): Promise<{ data: {{pascal}}Dto[]; meta: { total: number } }>;
   findById(id: string): Promise<{{pascal}}Dto>;
   create(input: Create{{pascal}}Input): Promise<{{pascal}}Dto>;
+  update(id: string, input: Update{{pascal}}Input): Promise<{{pascal}}Dto>;
+  remove(id: string): Promise<void>;
 }
 
 export class {{pascal}}Service implements {{pascal}}ServicePort {
@@ -1377,11 +2017,50 @@ export class {{pascal}}Service implements {{pascal}}ServicePort {
     });
     return toDto(created);
   }
+
+  async update(id: string, input: Update{{pascal}}Input) {
+    try {
+      const updated = await this.db.{{camel}}.update({
+        where: { id },
+        data: { ...input },
+      });
+      return toDto(updated);
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+      ) {
+        throw new HttpError(404, \`{{pascal}} \${id} not found\`, 'NOT_FOUND');
+      }
+      throw error;
+    }
+  }
+
+  async remove(id: string) {
+    try {
+      await this.db.{{camel}}.delete({ where: { id } });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+      ) {
+        throw new HttpError(404, \`{{pascal}} \${id} not found\`, 'NOT_FOUND');
+      }
+      throw error;
+    }
+  }
 }
 `;
 }
 
-function renderStewardTest({ orm, hasNest, hasExpress }) {
+function renderStewardTest({
+  orm,
+  hasReact,
+  hasVue,
+  hasSvelte,
+  hasNest,
+  hasExpress,
+}) {
   const cellarTmplCheck =
     orm === 'prisma'
       ? `    const rendered = renderTemplate('cellar.prisma.tmpl', toNames('tea-orders'));
@@ -1411,72 +2090,91 @@ function renderStewardTest({ orm, hasNest, hasExpress }) {
 
   const cellarSeed =
     orm === 'prisma'
-      ? `        'belongings/cellar/prisma/schema.prisma': \`// ivy:prisma-models\\n\`,`
-      : `        'belongings/cellar/src/schema/index.ts': \`export * from './users';\\n\`,`;
+      ? `    'belongings/cellar/prisma/schema.prisma': \`// ivy:prisma-models\\n\`,`
+      : `    'belongings/cellar/src/schema/index.ts': \`export * from './users';\\n\`,`;
+
+  const parlorSeeds = [
+    ...(hasReact ? ["    'compartments/parlor-react/package.json': '{}',"] : []),
+    ...(hasVue ? ["    'compartments/parlor-vue/package.json': '{}',"] : []),
+    ...(hasSvelte ? ["    'compartments/parlor-svelte/package.json': '{}',"] : []),
+  ].join('\n');
 
   const kettleSeeds = [
     ...(hasNest
       ? [
-          `        'compartments/kettle-nest/src/app.module.ts': \`// ivy:nest-imports\\n@Module({\\n  imports: [\\n    // ivy:nest-modules\\n  ],\\n})\\nexport class AppModule {}\\n\`,`,
+          `    'compartments/kettle-nest/src/app.module.ts': \`// ivy:nest-imports\\n@Module({\\n  imports: [\\n    // ivy:nest-modules\\n  ],\\n})\\nexport class AppModule {}\\n\`,`,
         ]
       : []),
     ...(hasExpress
       ? [
-          `        'compartments/kettle-express/src/app.ts': \`// ivy:express-imports\\nexport interface AppDependencies {\\n  // ivy:express-deps\\n}\\nexport function createApp(deps: AppDependencies) {\\n  // ivy:express-routes\\n}\\n\`,`,
-          `        'compartments/kettle-express/src/index.ts': \`// ivy:express-index-imports\\n// ivy:express-index-services\\nconst app = createApp({\\n  // ivy:express-index-deps\\n});\\n\`,`,
+          `    'compartments/kettle-express/src/app.ts': \`// ivy:express-imports\\nexport interface AppDependencies {\\n  // ivy:express-deps\\n}\\nexport function createApp(deps: AppDependencies) {\\n  // ivy:express-routes\\n}\\n\`,`,
+          `    'compartments/kettle-express/src/index.ts': \`// ivy:express-index-imports\\n// ivy:express-index-services\\nconst app = createApp({\\n  // ivy:express-index-deps\\n});\\n\`,`,
         ]
       : []),
   ].join('\n');
 
-  const cellarAssert =
-    orm === 'prisma'
-      ? `      const prismaSchema = fs.readFileSync(
+  const expectedPaths = [
+    `'belongings/ledger/src/modules/tea-blend.ts'`,
+    ...(orm === 'drizzle' ? [`'belongings/cellar/src/schema/tea-blend.ts'`] : []),
+    ...(hasNest
+      ? [
+          `'compartments/kettle-nest/src/modules/tea-blend/tea-blend.module.ts'`,
+          `'compartments/kettle-nest/src/modules/tea-blend/tea-blend.spec.ts'`,
+        ]
+      : []),
+    ...(hasExpress
+      ? [
+          `'compartments/kettle-express/src/modules/tea-blend/tea-blend.router.ts'`,
+          `'compartments/kettle-express/src/modules/tea-blend/tea-blend.spec.ts'`,
+        ]
+      : []),
+    ...(hasReact
+      ? [`'compartments/parlor-react/src/features/tea-blend/api/use-tea-blend.ts'`]
+      : []),
+    ...(hasVue
+      ? [`'compartments/parlor-vue/src/features/tea-blend/api/use-tea-blend.ts'`]
+      : []),
+    ...(hasSvelte
+      ? [`'compartments/parlor-svelte/src/features/tea-blend/api/use-tea-blend.ts'`]
+      : []),
+  ]
+    .map((p) => `        ${p},`)
+    .join('\n');
+
+  const extraAsserts = [
+    ...(orm === 'prisma'
+      ? [
+          `      const prismaSchema = fs.readFileSync(
         path.join(tmp, 'belongings/cellar/prisma/schema.prisma'),
         'utf8',
       );
-      assert.match(prismaSchema, /model TeaBlend/);`
-      : `      assert.ok(
-        fs.existsSync(
-          path.join(tmp, 'belongings/cellar/src/schema/tea-blend.ts'),
-        ),
-      );`;
-
-  const kettleAsserts = [
+      assert.match(prismaSchema, /model TeaBlend/);`,
+        ]
+      : []),
     ...(hasNest
       ? [
-          `      assert.ok(
-        fs.existsSync(
-          path.join(
-            tmp,
-            'compartments/kettle-nest/src/modules/tea-blend/tea-blend.module.ts',
-          ),
-        ),
-      );
-      const appModule = fs.readFileSync(
-        path.join(tmp, 'compartments/kettle-nest/src/app.module.ts'),
+          `      const controller = fs.readFileSync(
+        path.join(tmp, 'compartments/kettle-nest/src/modules/tea-blend/tea-blend.controller.ts'),
         'utf8',
       );
-      assert.match(appModule, /TeaBlendModule/);`,
+      assert.match(controller, /@Patch/);
+      assert.match(controller, /@Delete/);`,
         ]
       : []),
     ...(hasExpress
       ? [
-          `      assert.ok(
-        fs.existsSync(
-          path.join(
-            tmp,
-            'compartments/kettle-express/src/modules/tea-blend/tea-blend.router.ts',
-          ),
-        ),
-      );
-      const expressApp = fs.readFileSync(
-        path.join(tmp, 'compartments/kettle-express/src/app.ts'),
+          `      const router = fs.readFileSync(
+        path.join(tmp, 'compartments/kettle-express/src/modules/tea-blend/tea-blend.router.ts'),
         'utf8',
       );
-      assert.match(expressApp, /createTeaBlendRouter/);`,
+      assert.match(router, /router\\.patch/);
+      assert.match(router, /router\\.delete/);`,
         ]
       : []),
   ].join('\n');
+
+  const keepParlor = hasVue ? 'vue' : hasSvelte ? 'svelte' : 'react';
+  const keepKettle = hasNest ? 'nest' : 'express';
 
   return `import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -1484,10 +2182,36 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { collectExpressRoutes, collectNestRoutes } from './commands/routes.mjs';
+import { runSelect } from './commands/select.mjs';
 import { makeModule } from './generators/module.mjs';
 import { toNames } from './lib/fs-utils.mjs';
 import { renderTemplate } from './lib/template.mjs';
 import { findCommand } from './registry.mjs';
+
+function seedWorkspace(tmp) {
+  const seedFiles = {
+    'package.json': JSON.stringify({
+      name: 'ivy',
+      scripts: {
+        'dev:nest': 'old',
+        'dev:express': 'old',
+        'dev:react': 'old',
+        'dev:vue': 'old',
+        'dev:svelte': 'old',
+      },
+    }),
+    'belongings/ledger/src/index.ts': \`export * from './common.js';\\n\`,
+${cellarSeed}
+${parlorSeeds}
+${kettleSeeds}
+  };
+
+  for (const [rel, content] of Object.entries(seedFiles)) {
+    const full = path.join(tmp, rel);
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    fs.writeFileSync(full, content, 'utf8');
+  }
+}
 
 describe('Ivy Steward CLI', () => {
   it('converts kebab-case names consistently', () => {
@@ -1502,6 +2226,8 @@ describe('Ivy Steward CLI', () => {
   it('renders templates and resolves command aliases from registry', () => {
 ${cellarTmplCheck}
     assert.equal(findCommand('make:contract')?.name, 'make:ledger');
+    assert.equal(findCommand('make:resource')?.name, 'make:module');
+    assert.equal(findCommand('prune')?.name, 'select');
     assert.equal(findCommand('db:push')?.name, 'cellar:push');
   });
 
@@ -1510,38 +2236,35 @@ ${cellarTmplCheck}
 ${routeAssertions}
   });
 
-  it('scaffolds and auto-wires a module across belongings and compartments', () => {
+  it('scaffolds full-CRUD module, specs, and hooks across active parlors & kettles', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ivy-steward-test-'));
     try {
-      const seedFiles = {
-        'belongings/ledger/src/index.ts': \`export * from './common.js';\\n\`,
-${cellarSeed}
-${kettleSeeds}
-      };
-
-      for (const [rel, content] of Object.entries(seedFiles)) {
-        const full = path.join(tmp, rel);
-        fs.mkdirSync(path.dirname(full), { recursive: true });
-        fs.writeFileSync(full, content, 'utf8');
-      }
-
+      seedWorkspace(tmp);
       makeModule(tmp, 'tea-blend');
 
-      assert.ok(
-        fs.existsSync(
-          path.join(tmp, 'belongings/ledger/src/modules/tea-blend.ts'),
-        ),
-      );
-${cellarAssert}
-${kettleAsserts}
-      assert.ok(
-        fs.existsSync(
-          path.join(
-            tmp,
-            'compartments/parlor/src/features/tea-blend/api/use-tea-blend.ts',
-          ),
-        ),
-      );
+      for (const rel of [
+${expectedPaths}
+      ]) {
+        assert.ok(fs.existsSync(path.join(tmp, rel)), \`missing \${rel}\`);
+      }
+
+${extraAsserts}
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('prunes unselected parlors and kettles via select', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ivy-select-test-'));
+    try {
+      seedWorkspace(tmp);
+      runSelect(tmp, '${keepParlor}', '${keepKettle}');
+
+      assert.ok(fs.existsSync(path.join(tmp, 'compartments/parlor-${keepParlor}')));
+      assert.ok(fs.existsSync(path.join(tmp, 'compartments/kettle-${keepKettle}')));
+
+      const pkg = JSON.parse(fs.readFileSync(path.join(tmp, 'package.json'), 'utf8'));
+      assert.match(pkg.scripts['dev:${keepKettle}'], /@ivy\\/parlor-${keepParlor}/);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

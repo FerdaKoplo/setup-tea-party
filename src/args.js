@@ -4,6 +4,9 @@ export const STARTERS = ['solaire', 'ivy'];
 /** Valid UI styling themes supported by solaire-core Classnames. */
 export const THEMES = ['tea', 'tailwind', 'css'];
 
+/** Valid frontend frameworks ("Parlors") supported by Ivy. */
+export const PARLORS = ['react', 'vue', 'svelte', 'all'];
+
 /** Valid backend frameworks ("Kettles") supported by Ivy. */
 export const KETTLES = ['nest', 'express', 'both'];
 
@@ -15,6 +18,7 @@ export const DEFAULT_PROJECT_NAME = 'my-tea-party';
 export const DEFAULT_IVY_PROJECT_NAME = 'my-ivy-app';
 export const DEFAULT_THEME = 'tea';
 export const DEFAULT_SOLAIRE_VERSION = '1.4.1';
+export const DEFAULT_PARLOR = 'react';
 export const DEFAULT_KETTLE = 'nest';
 export const DEFAULT_ORM = 'drizzle';
 
@@ -45,6 +49,7 @@ export function parseArgs(argv) {
     theme: null,
     solaireVersion: DEFAULT_SOLAIRE_VERSION,
     // Ivy options
+    parlor: null,
     kettle: null,
     orm: null,
     // Shared options
@@ -86,6 +91,12 @@ export function parseArgs(argv) {
     } else if (arg.startsWith('--solaire-version=')) {
       opts.solaireVersion = arg.slice('--solaire-version='.length);
       solaireVersionSet = true;
+    } else if (arg === '--parlor' || arg === '--frontend') {
+      opts.parlor = requireValue(argv, ++i, arg);
+    } else if (arg.startsWith('--parlor=')) {
+      opts.parlor = arg.slice('--parlor='.length);
+    } else if (arg.startsWith('--frontend=')) {
+      opts.parlor = arg.slice('--frontend='.length);
     } else if (arg === '-k' || arg === '--kettle' || arg === '--backend') {
       opts.kettle = requireValue(argv, ++i, arg);
     } else if (arg.startsWith('--kettle=')) {
@@ -117,6 +128,9 @@ export function parseArgs(argv) {
   if (opts.theme !== null && !THEMES.includes(opts.theme)) {
     throw new Error(`Invalid theme "${opts.theme}". Expected one of: ${THEMES.join(', ')}`);
   }
+  if (opts.parlor !== null && !PARLORS.includes(opts.parlor)) {
+    throw new Error(`Invalid parlor "${opts.parlor}". Expected one of: ${PARLORS.join(', ')}`);
+  }
   if (opts.kettle !== null && !KETTLES.includes(opts.kettle)) {
     throw new Error(`Invalid kettle "${opts.kettle}". Expected one of: ${KETTLES.join(', ')}`);
   }
@@ -129,11 +143,11 @@ export function parseArgs(argv) {
 
   const hasSolaireFlags =
     opts.packageName !== null || opts.theme !== null || solaireVersionSet;
-  const hasIvyFlags = opts.kettle !== null || opts.orm !== null;
+  const hasIvyFlags = opts.parlor !== null || opts.kettle !== null || opts.orm !== null;
 
   if (hasSolaireFlags && hasIvyFlags) {
     throw new Error(
-      'Cannot mix Solaire options (--package, --theme, --solaire-version) with Ivy options (--kettle, --orm).'
+      'Cannot mix Solaire options (--package, --theme, --solaire-version) with Ivy options (--parlor, --kettle, --orm).'
     );
   }
 
@@ -149,7 +163,7 @@ export function parseArgs(argv) {
     );
   } else if (opts.starter === 'solaire' && hasIvyFlags) {
     throw new Error(
-      'Options --kettle and --orm are only supported for the "ivy" starter.'
+      'Options --parlor, --kettle, and --orm are only supported for the "ivy" starter.'
     );
   }
 

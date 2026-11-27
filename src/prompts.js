@@ -5,11 +5,13 @@ import {
   DEFAULT_IVY_PROJECT_NAME,
   DEFAULT_KETTLE,
   DEFAULT_ORM,
+  DEFAULT_PARLOR,
   DEFAULT_PROJECT_NAME,
   DEFAULT_STARTER,
   DEFAULT_THEME,
   KETTLES,
   ORMS,
+  PARLORS,
   STARTERS,
   THEMES,
   toDefaultPackage,
@@ -45,6 +47,29 @@ const THEME_OPTIONS = [
     value: 'css',
     title: 'Plain CSS',
     hint: 'Semantic CSS stylesheet without Tailwind',
+  },
+];
+
+const PARLOR_OPTIONS = [
+  {
+    value: 'react',
+    title: 'React',
+    hint: 'Parlor React — React 19 + Vite + shadcn/ui + Zustand + TanStack Query (:5173)',
+  },
+  {
+    value: 'vue',
+    title: 'Vue',
+    hint: 'Parlor Vue — Vue 3 + Vite + shadcn-vue + Pinia + Vue Query (:5174)',
+  },
+  {
+    value: 'svelte',
+    title: 'Svelte',
+    hint: 'Parlor Svelte — Svelte 5 + Vite + shadcn-svelte + Svelte Query (:5175)',
+  },
+  {
+    value: 'all',
+    title: 'All (React + Vue + Svelte)',
+    hint: 'All three Parlors sharing @ivy/palette & @ivy/ledger (prune later via pnpm ivy select)',
   },
 ];
 
@@ -128,6 +153,7 @@ export async function resolveConfig(opts, { basenameOfCwd } = {}) {
         starter: 'ivy',
         targetDir,
         projectName,
+        parlor: opts.parlor ?? DEFAULT_PARLOR,
         kettle: opts.kettle ?? DEFAULT_KETTLE,
         orm: opts.orm ?? DEFAULT_ORM,
         force: opts.force,
@@ -150,6 +176,9 @@ export async function resolveConfig(opts, { basenameOfCwd } = {}) {
     targetDir === '.' ? (basenameOfCwd || defaultDir) : leafName(targetDir, defaultDir);
 
   if (starter === 'ivy') {
+    const parlor =
+      opts.parlor ??
+      (await promptSelect('Choose a Parlor (frontend)', PARLOR_OPTIONS, DEFAULT_PARLOR));
     const kettle =
       opts.kettle ??
       (await promptSelect('Choose a Kettle (backend)', KETTLE_OPTIONS, DEFAULT_KETTLE));
@@ -161,6 +190,7 @@ export async function resolveConfig(opts, { basenameOfCwd } = {}) {
       starter: 'ivy',
       targetDir,
       projectName,
+      parlor,
       kettle,
       orm,
       force: opts.force,
@@ -284,6 +314,8 @@ export {
   KETTLE_OPTIONS,
   ORMS,
   ORM_OPTIONS,
+  PARLORS,
+  PARLOR_OPTIONS,
   STARTERS,
   STARTER_OPTIONS,
   THEMES,
